@@ -32,6 +32,8 @@ abstract class LwPlayer(
     @Volatile
     protected var isDisposed = false
 
+    val isDestroyed: Boolean get() = isDisposed
+
     @Volatile
     private var lastPcmSendTimeMs = 0L
 
@@ -98,6 +100,7 @@ abstract class LwPlayer(
     // ========== 参数配置 ==========
 
     fun applyOption(opt: PlatformOption) {
+        if (isDisposed) return
         val cat = when (opt.category) {
             PlatformOptionCategory.FORMAT -> FSPlayer.OPT_CATEGORY_FORMAT
             PlatformOptionCategory.CODEC -> FSPlayer.OPT_CATEGORY_CODEC
@@ -113,6 +116,7 @@ abstract class LwPlayer(
     // ========== 轨道信息 ==========
 
     fun getTrackInfo(): List<PlatformTrackInfo> {
+        if (isDisposed) return emptyList()
         val bundle = player.mediaMeta ?: return emptyList()
         val mediaMeta = FSMeta.parse(bundle) ?: return emptyList()
         val streams = mediaMeta.mStreams ?: return emptyList()
@@ -157,7 +161,7 @@ abstract class LwPlayer(
 
     // ========== 专有功能（截图 / 缩放 / 字幕 / 声道） ==========
 
-    fun takeSnapshot(type: PlatformSnapshotType): ByteArray? = runCatching {
+    suspend fun takeSnapshot(type: PlatformSnapshotType): ByteArray? = runCatching {
         if (isDisposed) return null
         val nativeType = when (type) {
             PlatformSnapshotType.ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_ORIGIN
@@ -165,7 +169,12 @@ abstract class LwPlayer(
             PlatformSnapshotType.EFFECT_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_ORIGIN
             PlatformSnapshotType.EFFECT_SUBTITLE_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_SUBTITLE_ORIGIN
         }
-        if (isDisposed) null else player.getSnapshot(nativeType)?.toByteArray()
+        val bitmap = if (isDisposed) null else player.getSnapshot(nativeType)
+        bitmap?.let { bmp ->
+            withContext(Dispatchers.IO) {
+                bmp.toByteArray()
+            }
+        }
     }.getOrNull()
 
 
@@ -257,6 +266,7 @@ abstract class LwPlayer(
     }
 
     fun setScalingMode(mode: PlatformScalingMode) {
+        if (isDisposed) return
         player.scalingMode = when (mode) {
             PlatformScalingMode.ASPECT_FIT -> FSPlayer.FS_SCALING_MODE_ASPECT_FIT
             PlatformScalingMode.ASPECT_FILL -> FSPlayer.FS_SCALING_MODE_ASPECT_FILL
@@ -265,6 +275,7 @@ abstract class LwPlayer(
     }
 
     fun getScalingMode(): PlatformScalingMode {
+        if (isDisposed) return PlatformScalingMode.ASPECT_FIT
         return when (player.scalingMode) {
             FSPlayer.FS_SCALING_MODE_ASPECT_FILL -> PlatformScalingMode.ASPECT_FILL
             FSPlayer.FS_SCALING_MODE_FILL -> PlatformScalingMode.FILL
@@ -273,6 +284,7 @@ abstract class LwPlayer(
     }
 
     fun setSubtitlePreference(config: PlatformSubtitleConfig?) {
+        if (isDisposed) return
         val pref = config?.let {
             FSSubtitlePreference().apply {
                 Scale = it.scale.toFloat()
@@ -291,6 +303,7 @@ abstract class LwPlayer(
     }
 
     fun setAudioChannel(channel: PlatformAudioChannel) {
+        if (isDisposed) return
         player.audioChannel = when (channel) {
             PlatformAudioChannel.STEREO -> FSPlayer.AUDIO_CHANNEL_STEREO
             PlatformAudioChannel.RIGHT -> FSPlayer.AUDIO_CHANNEL_RIGHT
@@ -299,6 +312,7 @@ abstract class LwPlayer(
     }
 
     fun getAudioChannel(): PlatformAudioChannel {
+        if (isDisposed) return PlatformAudioChannel.STEREO
         return when (player.audioChannel) {
             FSPlayer.AUDIO_CHANNEL_RIGHT -> PlatformAudioChannel.RIGHT
             FSPlayer.AUDIO_CHANNEL_LEFT -> PlatformAudioChannel.LEFT
@@ -308,6 +322,7 @@ abstract class LwPlayer(
 
     // ========== 事件监听器 ==========
     private fun setupListeners(autoPlay: Boolean) {
+
         player.setOnPreparedListener {
             onVideoSizeUpdated(it.videoWidth, it.videoHeight)
             queuingSink.success(

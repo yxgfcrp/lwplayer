@@ -27,9 +27,10 @@ class PlatformVideoView(
         height: Int
     ) {
         releaseSurface()
+        val target = videoPlayer?.takeIf { !it.isDestroyed } ?: return
         val surface = Surface(surfaceTexture)
         currentSurface = surface
-        videoPlayer?.player?.setSurface(surface)
+        target.player.setSurface(surface)
     }
 
     override fun onSurfaceTextureSizeChanged(
@@ -51,10 +52,12 @@ class PlatformVideoView(
     }
 
     private fun releaseSurface() {
-        currentSurface?.let {
+        currentSurface?.let { surface ->
             currentSurface = null
-            videoPlayer?.player?.setSurface(null)
-            it.release()
+            if (videoPlayer?.isDestroyed == false) {
+                videoPlayer.player.setSurface(null)
+            }
+            surface.release()
         }
     }
 }

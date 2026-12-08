@@ -6,7 +6,6 @@ import com.nb.lw_player.PlatformCreateRequest
 import com.nb.lw_player.PlatformVideoEvent
 import com.nb.lw_player.core.LwPlayer
 import com.nb.lw_player.core.QueuingEventSink
-
 import io.flutter.view.TextureRegistry
 
 class TextureLwPlayer(
@@ -18,11 +17,11 @@ class TextureLwPlayer(
 ) : LwPlayer(context, producer.id(), queuingSink, pcmQueuingSink, request) {
 
     init {
-        producer.setSize(16, 16)
+       // producer.setSize(16, 16)
         producer.setCallback(object : TextureRegistry.SurfaceProducer.Callback {
             override fun onSurfaceCleanup() {
                 if (!isDisposed) {
-                    runCatching { player.setSurface(null) }
+                    player.setSurface(null)
                 }
             }
 
@@ -47,13 +46,16 @@ class TextureLwPlayer(
     private fun bindSurfaceAndPrepare(prepare: Boolean = true) {
         if (isDisposed) return
         producer.surface?.takeIf { it.isValid }?.let { surface ->
-            runCatching { player.setSurface(surface) }
+            player.setSurface(surface)
             if (prepare) startPrepare()
         }
     }
 
     override fun dispose() {
         producer.setCallback(null)
+        if (!isDisposed) {
+            player.setSurface(null)
+        }
         super.dispose()
         producer.release()
     }

@@ -68,11 +68,14 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
         LwPlayerApi.setUp(binding.binaryMessenger, null)
         players.values.forEach { it.dispose() }
         players.clear()
+        queuingSink.setDelegate(null)
+        pcmQueuingSink.setDelegate(null)
     }
 
     internal fun getVideoPlayer(playerId: Long): LwPlayer? = players[playerId]
 
     override fun create(request: PlatformCreateRequest): Long? {
+        var producer: TextureRegistry.SurfaceProducer? = null
         return try {
             val vp = when (request.viewType) {
                 PlatformVideoViewType.PLATFORM_VIEW -> {
@@ -81,13 +84,14 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
                 }
 
                 PlatformVideoViewType.TEXTURE_VIEW -> {
-                    val producer = textureRegistry.createSurfaceProducer()
+                    producer = textureRegistry.createSurfaceProducer()
                     TextureLwPlayer(context, producer, queuingSink, pcmQueuingSink, request)
                 }
             }
             players[vp.playerId] = vp
             vp.playerId
         } catch (e: Exception) {
+            producer?.release()
             e.printStackTrace()
             null
         }
@@ -173,9 +177,7 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
     override suspend fun snapshot(
         playerId: Long,
         type: PlatformSnapshotType
-    ): ByteArray? = withContext(Dispatchers.IO) {
-        players[playerId]?.takeSnapshot(type)
-    }
+    ): ByteArray? = players[playerId]?.takeSnapshot(type)
 
     override fun stepToNextFrame(playerId: Long) {
         players[playerId]?.player?.stepToNextFrame()

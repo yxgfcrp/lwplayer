@@ -45,8 +45,8 @@ class QueuingEventSink<T>(private val maxQueueSize: Int = 50) {
         }
 
         synchronized(eventQueue) {
-            val target = delegate ?: return
             while (eventQueue.isNotEmpty()) {
+                val target = delegate ?: break
                 target.success(eventQueue.removeFirst())
             }
         }

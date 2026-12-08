@@ -1,14 +1,11 @@
 package com.nb.lw_player.platformview
 
-
 import android.content.Context
 import com.nb.lw_player.PlatformAudioPcmEvent
 import com.nb.lw_player.PlatformCreateRequest
 import com.nb.lw_player.PlatformVideoEvent
 import com.nb.lw_player.core.LwPlayer
 import com.nb.lw_player.core.QueuingEventSink
-
-
 
 class PlatformLwPlayer(
     context: Context,
@@ -24,9 +21,8 @@ class PlatformLwPlayer(
 
     override fun dispose() {
         if (!isDisposed) {
-            player.setSurface(null)
+            runCatching { player.setSurface(null) }
         }
         super.dispose()
     }
 }
-
