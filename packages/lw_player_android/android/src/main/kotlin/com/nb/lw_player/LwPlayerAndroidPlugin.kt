@@ -1,26 +1,7 @@
-package com.play.fsplayer_android
-
+package com.nb.lw_player
 
 
 import android.content.Context
-import com.nb.lw_player.AudioPcmEventsStreamHandler
-import com.nb.lw_player.LwPlayerApi
-import com.nb.lw_player.PigeonEventSink
-import com.nb.lw_player.PlatformAudioChannel
-import com.nb.lw_player.PlatformAudioPcmEvent
-import com.nb.lw_player.PlatformCreateRequest
-import com.nb.lw_player.PlatformLogLevel
-import com.nb.lw_player.PlatformOption
-import com.nb.lw_player.PlatformPlaybackMetrics
-import com.nb.lw_player.PlatformRotateDegrees
-import com.nb.lw_player.PlatformScalingMode
-import com.nb.lw_player.PlatformSnapshotType
-import com.nb.lw_player.PlatformSubtitleConfig
-import com.nb.lw_player.PlatformTrackInfo
-import com.nb.lw_player.PlatformTrackType
-import com.nb.lw_player.PlatformVideoEvent
-import com.nb.lw_player.PlatformVideoViewType
-import com.nb.lw_player.VideoEventsStreamHandler
 import com.nb.lw_player.core.LwPlayer
 import com.nb.lw_player.core.QueuingEventSink
 import com.nb.lw_player.platformview.PlatformLwPlayer
@@ -144,8 +125,8 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
         }
     }
 
-    override fun setVolume(playerId: Long, left: Double, right: Double) {
-        players[playerId]?.player?.setVolume(left.toFloat(), right.toFloat())
+    override fun setVolume(playerId: Long, leftVolume: Double, rightVolume: Double) {
+        players[playerId]?.player?.setVolume(leftVolume.toFloat(), rightVolume.toFloat())
     }
 
     override fun setLooping(playerId: Long, looping: Boolean) {
@@ -296,9 +277,6 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
         players[playerId]?.setSubtitlePreference(config)
     }
 
-    override fun setSurfaceSize(playerId: Long, width: Long, height: Long) {
-        players[playerId]?.setSurfaceSize(width.toInt(), height.toInt())
-    }
 
     override fun loadThenActiveSubtitle(playerId: Long, path: String): Boolean =
         players[playerId]?.player?.loadThenActiveSubtitle(path) ?: false

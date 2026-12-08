@@ -1,9 +1,10 @@
-package com.play.fsplayer_android.core
+package com.nb.lw_player.core
 import android.os.Handler
 import android.os.Looper
-import com.play.fsplayer_android.PigeonEventSink
+import com.nb.lw_player.PigeonEventSink
 
-class QueuingPigeonEventSink<T>(private val maxQueueSize: Int = 50) {
+
+class QueuingEventSink<T>(private val maxQueueSize: Int = 50) {
     private val eventQueue = ArrayDeque<T>()
     private var delegate: PigeonEventSink<T>? = null
     private val mainHandler = Handler(Looper.getMainLooper())

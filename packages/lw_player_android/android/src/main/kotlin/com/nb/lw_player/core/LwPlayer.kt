@@ -1,42 +1,27 @@
-package com.play.fsplayer_android.core
+package com.nb.lw_player.core
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
-import android.view.Surface
 import androidx.core.net.toUri
 import com.debugly.fsplayer.player.FSMeta
 import com.debugly.fsplayer.player.FSPlayer
 import com.debugly.fsplayer.player.FSSubtitlePreference
 import com.debugly.fsplayer.player.IMediaPlayer
-import com.play.fsplayer_android.PlatformFsAudioChannel
-import com.play.fsplayer_android.PlatformFsAudioPcmEvent
-import com.play.fsplayer_android.PlatformFsCreateRequest
-import com.play.fsplayer_android.PlatformFsLogLevel
-import com.play.fsplayer_android.PlatformFsOption
-import com.play.fsplayer_android.PlatformFsOptionCategory
-import com.play.fsplayer_android.PlatformFsPlaybackState
-import com.play.fsplayer_android.PlatformFsScalingMode
-import com.play.fsplayer_android.PlatformFsSnapshotType
-import com.play.fsplayer_android.PlatformFsSourceType
-import com.play.fsplayer_android.PlatformFsSubtitleConfig
-import com.play.fsplayer_android.PlatformFsTrackInfo
-import com.play.fsplayer_android.PlatformFsTrackType
-import com.play.fsplayer_android.PlatformFsVideoEvent
-import com.play.fsplayer_android.PlatformFsVideoEventType
+import com.nb.lw_player.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-abstract class FsVideoPlayer(
+abstract class LwPlayer(
     context: Context,
     val playerId: Long,
-    protected val queuingSink: QueuingPigeonEventSink<PlatformFsVideoEvent>,
-    protected val pcmQueuingSink: QueuingPigeonEventSink<PlatformFsAudioPcmEvent>,
-    request: PlatformFsCreateRequest,
+    protected val queuingSink: QueuingEventSink<PlatformVideoEvent>,
+    protected val pcmQueuingSink: QueuingEventSink<PlatformAudioPcmEvent>,
+    request: PlatformCreateRequest,
 ) {
     val player = FSPlayer()
 
@@ -58,7 +43,7 @@ abstract class FsVideoPlayer(
         request.options.forEach { opt -> applyOption(opt) }
 
         when (request.sourceType) {
-            PlatformFsSourceType.FILE -> {
+            PlatformSourceType.FILE -> {
                 val path = if (request.uri.startsWith("file://")) {
                     request.uri.toUri().path ?: request.uri
                 } else {
@@ -67,14 +52,13 @@ abstract class FsVideoPlayer(
                 player.setDataSource(path)
             }
 
-            PlatformFsSourceType.CONTENT_URI -> player.setDataSource(context, request.uri.toUri())
-            PlatformFsSourceType.NETWORK -> player.setDataSource(
+            PlatformSourceType.CONTENT_URI -> player.setDataSource(context, request.uri.toUri())
+            PlatformSourceType.NETWORK -> player.setDataSource(
                 context,
                 request.uri.toUri(),
                 request.httpHeaders
             )
         }
-
         setupListeners(request.autoPlay)
     }
 
@@ -85,7 +69,6 @@ abstract class FsVideoPlayer(
     }
 
     open fun onVideoSizeUpdated(width: Int, height: Int) {}
-    open fun setSurfaceSize(width: Int, height: Int) {}
 
     open fun dispose() {
         if (isDisposed) return
@@ -114,12 +97,12 @@ abstract class FsVideoPlayer(
 
     // ========== 参数配置 ==========
 
-    fun applyOption(opt: PlatformFsOption) {
+    fun applyOption(opt: PlatformOption) {
         val cat = when (opt.category) {
-            PlatformFsOptionCategory.FORMAT -> FSPlayer.OPT_CATEGORY_FORMAT
-            PlatformFsOptionCategory.CODEC -> FSPlayer.OPT_CATEGORY_CODEC
-            PlatformFsOptionCategory.SWS -> FSPlayer.OPT_CATEGORY_SWS
-            PlatformFsOptionCategory.PLAYER -> FSPlayer.OPT_CATEGORY_PLAYER
+            PlatformOptionCategory.FORMAT -> FSPlayer.OPT_CATEGORY_FORMAT
+            PlatformOptionCategory.CODEC -> FSPlayer.OPT_CATEGORY_CODEC
+            PlatformOptionCategory.SWS -> FSPlayer.OPT_CATEGORY_SWS
+            PlatformOptionCategory.PLAYER -> FSPlayer.OPT_CATEGORY_PLAYER
         }
         when (val v = opt.value) {
             is Number -> player.setOption(cat, opt.key, v.toLong())
@@ -129,7 +112,7 @@ abstract class FsVideoPlayer(
 
     // ========== 轨道信息 ==========
 
-    fun getTrackInfo(): List<PlatformFsTrackInfo> {
+    fun getTrackInfo(): List<PlatformTrackInfo> {
         val bundle = player.mediaMeta ?: return emptyList()
         val mediaMeta = FSMeta.parse(bundle) ?: return emptyList()
         val streams = mediaMeta.mStreams ?: return emptyList()
@@ -139,22 +122,22 @@ abstract class FsVideoPlayer(
                 stream.mType.equals(
                     FSMeta.IJKM_VAL_TYPE__VIDEO,
                     ignoreCase = true
-                ) -> PlatformFsTrackType.VIDEO
+                ) -> PlatformTrackType.VIDEO
 
                 stream.mType.equals(
                     FSMeta.IJKM_VAL_TYPE__AUDIO,
                     ignoreCase = true
-                ) -> PlatformFsTrackType.AUDIO
+                ) -> PlatformTrackType.AUDIO
 
                 stream.mType.equals(
                     FSMeta.IJKM_VAL_TYPE__TIMEDTEXT,
                     ignoreCase = true
-                ) -> PlatformFsTrackType.TIMED_TEXT
+                ) -> PlatformTrackType.TIMED_TEXT
 
-                else -> PlatformFsTrackType.UNKNOWN
+                else -> PlatformTrackType.UNKNOWN
             }
 
-            PlatformFsTrackInfo(
+            PlatformTrackInfo(
                 index = stream.mIndex.toLong(),
                 trackType = trackType,
                 language = stream.mLanguage?.takeIf { it.isNotEmpty() } ?: "und",
@@ -174,13 +157,13 @@ abstract class FsVideoPlayer(
 
     // ========== 专有功能（截图 / 缩放 / 字幕 / 声道） ==========
 
-    fun takeSnapshot(type: PlatformFsSnapshotType): ByteArray? = runCatching {
+    fun takeSnapshot(type: PlatformSnapshotType): ByteArray? = runCatching {
         if (isDisposed) return null
         val nativeType = when (type) {
-            PlatformFsSnapshotType.ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_ORIGIN
-            PlatformFsSnapshotType.SCREEN -> FSPlayer.FS_SNAPSHOT_TYPE_SCREEN
-            PlatformFsSnapshotType.EFFECT_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_ORIGIN
-            PlatformFsSnapshotType.EFFECT_SUBTITLE_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_SUBTITLE_ORIGIN
+            PlatformSnapshotType.ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_ORIGIN
+            PlatformSnapshotType.SCREEN -> FSPlayer.FS_SNAPSHOT_TYPE_SCREEN
+            PlatformSnapshotType.EFFECT_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_ORIGIN
+            PlatformSnapshotType.EFFECT_SUBTITLE_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_SUBTITLE_ORIGIN
         }
         if (isDisposed) null else player.getSnapshot(nativeType)?.toByteArray()
     }.getOrNull()
@@ -206,7 +189,6 @@ abstract class FsVideoPlayer(
     }
 
 
-
     fun setAudioPcmEnabled(enabled: Boolean) {
         if (isDisposed) return
         isAudioPcmEnabled = enabled
@@ -226,7 +208,7 @@ abstract class FsVideoPlayer(
                 pcmQueuingSink.clearIf { it.playerId == playerId }
                 lastPcmSendTimeMs = 0L
                 pcmQueuingSink.success(
-                    PlatformFsAudioPcmEvent(
+                    PlatformAudioPcmEvent(
                         playerId = playerId,
                         bytes = ByteArray(0),
                         sampleRate = sampleRate.toLong(),
@@ -248,7 +230,7 @@ abstract class FsVideoPlayer(
             byteBuffer.asShortBuffer().put(samples)
 
             pcmQueuingSink.success(
-                PlatformFsAudioPcmEvent(
+                PlatformAudioPcmEvent(
                     playerId = playerId,
                     bytes = byteBuffer.array(),
                     sampleRate = sampleRate.toLong(),
@@ -259,38 +241,38 @@ abstract class FsVideoPlayer(
         }
     }
 
-    fun setLogLevel(level: PlatformFsLogLevel) {
+    fun setLogLevel(level: PlatformLogLevel) {
         val nativeLevel = when (level) {
-            PlatformFsLogLevel.UNKNOWN -> FSPlayer.IJK_LOG_UNKNOWN
-            PlatformFsLogLevel.DEFAULT_LEVEL -> FSPlayer.IJK_LOG_DEFAULT
-            PlatformFsLogLevel.VERBOSE -> FSPlayer.IJK_LOG_VERBOSE
-            PlatformFsLogLevel.DEBUG -> FSPlayer.IJK_LOG_DEBUG
-            PlatformFsLogLevel.INFO -> FSPlayer.IJK_LOG_INFO
-            PlatformFsLogLevel.WARN -> FSPlayer.IJK_LOG_WARN
-            PlatformFsLogLevel.ERROR -> FSPlayer.IJK_LOG_ERROR
-            PlatformFsLogLevel.FATAL -> FSPlayer.IJK_LOG_FATAL
-            PlatformFsLogLevel.SILENT -> FSPlayer.IJK_LOG_SILENT
+            PlatformLogLevel.UNKNOWN -> FSPlayer.IJK_LOG_UNKNOWN
+            PlatformLogLevel.DEFAULT_LEVEL -> FSPlayer.IJK_LOG_DEFAULT
+            PlatformLogLevel.VERBOSE -> FSPlayer.IJK_LOG_VERBOSE
+            PlatformLogLevel.DEBUG -> FSPlayer.IJK_LOG_DEBUG
+            PlatformLogLevel.INFO -> FSPlayer.IJK_LOG_INFO
+            PlatformLogLevel.WARN -> FSPlayer.IJK_LOG_WARN
+            PlatformLogLevel.ERROR -> FSPlayer.IJK_LOG_ERROR
+            PlatformLogLevel.FATAL -> FSPlayer.IJK_LOG_FATAL
+            PlatformLogLevel.SILENT -> FSPlayer.IJK_LOG_SILENT
         }
         FSPlayer.native_setLogLevel(nativeLevel)
     }
 
-    fun setScalingMode(mode: PlatformFsScalingMode) {
+    fun setScalingMode(mode: PlatformScalingMode) {
         player.scalingMode = when (mode) {
-            PlatformFsScalingMode.ASPECT_FIT -> FSPlayer.FS_SCALING_MODE_ASPECT_FIT
-            PlatformFsScalingMode.ASPECT_FILL -> FSPlayer.FS_SCALING_MODE_ASPECT_FILL
-            PlatformFsScalingMode.FILL -> FSPlayer.FS_SCALING_MODE_FILL
+            PlatformScalingMode.ASPECT_FIT -> FSPlayer.FS_SCALING_MODE_ASPECT_FIT
+            PlatformScalingMode.ASPECT_FILL -> FSPlayer.FS_SCALING_MODE_ASPECT_FILL
+            PlatformScalingMode.FILL -> FSPlayer.FS_SCALING_MODE_FILL
         }
     }
 
-    fun getScalingMode(): PlatformFsScalingMode {
+    fun getScalingMode(): PlatformScalingMode {
         return when (player.scalingMode) {
-            FSPlayer.FS_SCALING_MODE_ASPECT_FILL -> PlatformFsScalingMode.ASPECT_FILL
-            FSPlayer.FS_SCALING_MODE_FILL -> PlatformFsScalingMode.FILL
-            else -> PlatformFsScalingMode.ASPECT_FIT
+            FSPlayer.FS_SCALING_MODE_ASPECT_FILL -> PlatformScalingMode.ASPECT_FILL
+            FSPlayer.FS_SCALING_MODE_FILL -> PlatformScalingMode.FILL
+            else -> PlatformScalingMode.ASPECT_FIT
         }
     }
 
-    fun setSubtitlePreference(config: PlatformFsSubtitleConfig?) {
+    fun setSubtitlePreference(config: PlatformSubtitleConfig?) {
         val pref = config?.let {
             FSSubtitlePreference().apply {
                 Scale = it.scale.toFloat()
@@ -308,19 +290,19 @@ abstract class FsVideoPlayer(
         player.setSubtitlePreference(pref)
     }
 
-    fun setAudioChannel(channel: PlatformFsAudioChannel) {
+    fun setAudioChannel(channel: PlatformAudioChannel) {
         player.audioChannel = when (channel) {
-            PlatformFsAudioChannel.STEREO -> FSPlayer.AUDIO_CHANNEL_STEREO
-            PlatformFsAudioChannel.RIGHT -> FSPlayer.AUDIO_CHANNEL_RIGHT
-            PlatformFsAudioChannel.LEFT -> FSPlayer.AUDIO_CHANNEL_LEFT
+            PlatformAudioChannel.STEREO -> FSPlayer.AUDIO_CHANNEL_STEREO
+            PlatformAudioChannel.RIGHT -> FSPlayer.AUDIO_CHANNEL_RIGHT
+            PlatformAudioChannel.LEFT -> FSPlayer.AUDIO_CHANNEL_LEFT
         }
     }
 
-    fun getAudioChannel(): PlatformFsAudioChannel {
+    fun getAudioChannel(): PlatformAudioChannel {
         return when (player.audioChannel) {
-            FSPlayer.AUDIO_CHANNEL_RIGHT -> PlatformFsAudioChannel.RIGHT
-            FSPlayer.AUDIO_CHANNEL_LEFT -> PlatformFsAudioChannel.LEFT
-            else -> PlatformFsAudioChannel.STEREO
+            FSPlayer.AUDIO_CHANNEL_RIGHT -> PlatformAudioChannel.RIGHT
+            FSPlayer.AUDIO_CHANNEL_LEFT -> PlatformAudioChannel.LEFT
+            else -> PlatformAudioChannel.STEREO
         }
     }
 
@@ -329,9 +311,9 @@ abstract class FsVideoPlayer(
         player.setOnPreparedListener {
             onVideoSizeUpdated(it.videoWidth, it.videoHeight)
             queuingSink.success(
-                PlatformFsVideoEvent(
+                PlatformVideoEvent(
                     playerId = playerId,
-                    eventType = PlatformFsVideoEventType.INITIALIZED,
+                    eventType = PlatformVideoEventType.INITIALIZED,
                     durationMs = it.duration,
                     width = it.videoWidth.toLong(),
                     height = it.videoHeight.toLong(),
@@ -344,17 +326,17 @@ abstract class FsVideoPlayer(
         }
         player.setOnCompletionListener {
             queuingSink.success(
-                PlatformFsVideoEvent(
+                PlatformVideoEvent(
                     playerId = playerId,
-                    eventType = PlatformFsVideoEventType.COMPLETED
+                    eventType = PlatformVideoEventType.COMPLETED
                 )
             )
         }
         player.setOnErrorListener { _, what, extra ->
             queuingSink.success(
-                PlatformFsVideoEvent(
+                PlatformVideoEvent(
                     playerId = playerId,
-                    eventType = PlatformFsVideoEventType.ERROR,
+                    eventType = PlatformVideoEventType.ERROR,
                     what = what.toLong(),
                     extra = extra.toLong()
                 )
@@ -364,53 +346,53 @@ abstract class FsVideoPlayer(
         player.setOnInfoListener { _, what, extra ->
             when (what) {
                 IMediaPlayer.MEDIA_INFO_BUFFERING_START -> queuingSink.success(
-                    PlatformFsVideoEvent(
+                    PlatformVideoEvent(
                         playerId = playerId,
-                        eventType = PlatformFsVideoEventType.BUFFERING_START,
+                        eventType = PlatformVideoEventType.BUFFERING_START,
                         loadState = FSPlayer.LOAD_STATE_STALLED.toLong()
                     )
                 )
 
                 IMediaPlayer.MEDIA_INFO_BUFFERING_END -> queuingSink.success(
-                    PlatformFsVideoEvent(
+                    PlatformVideoEvent(
                         playerId = playerId,
-                        eventType = PlatformFsVideoEventType.BUFFERING_END,
+                        eventType = PlatformVideoEventType.BUFFERING_END,
                         loadState = (FSPlayer.LOAD_STATE_PLAYABLE or FSPlayer.LOAD_STATE_PLAYTHROUGH_OK).toLong()
                     )
                 )
 
                 IMediaPlayer.MEDIA_INFO_PLAYBACK_STATE_CHANGED -> queuingSink.success(
-                    PlatformFsVideoEvent(
+                    PlatformVideoEvent(
                         playerId = playerId,
-                        eventType = PlatformFsVideoEventType.PLAYBACK_STATE_CHANGED,
+                        eventType = PlatformVideoEventType.PLAYBACK_STATE_CHANGED,
                         playbackState = when (extra) {
-                            0 -> PlatformFsPlaybackState.IDLE
-                            1 -> PlatformFsPlaybackState.INITIALIZED
-                            2 -> PlatformFsPlaybackState.PREPARING
-                            3 -> PlatformFsPlaybackState.PREPARED
-                            4 -> PlatformFsPlaybackState.STARTED
-                            5 -> PlatformFsPlaybackState.PAUSED
-                            6 -> PlatformFsPlaybackState.COMPLETED
-                            7 -> PlatformFsPlaybackState.STOPPED
-                            8 -> PlatformFsPlaybackState.ERROR
-                            9 -> PlatformFsPlaybackState.STOPPED
-                            else -> PlatformFsPlaybackState.UNKNOWN
+                            0 -> PlatformPlaybackState.IDLE
+                            1 -> PlatformPlaybackState.INITIALIZED
+                            2 -> PlatformPlaybackState.PREPARING
+                            3 -> PlatformPlaybackState.PREPARED
+                            4 -> PlatformPlaybackState.STARTED
+                            5 -> PlatformPlaybackState.PAUSED
+                            6 -> PlatformPlaybackState.COMPLETED
+                            7 -> PlatformPlaybackState.STOPPED
+                            8 -> PlatformPlaybackState.ERROR
+                            9 -> PlatformPlaybackState.STOPPED
+                            else -> PlatformPlaybackState.UNKNOWN
                         }
                     )
                 )
 
                 IMediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START -> queuingSink.success(
-                    PlatformFsVideoEvent(
+                    PlatformVideoEvent(
                         playerId = playerId,
-                        eventType = PlatformFsVideoEventType.VIDEO_RENDERING_START,
+                        eventType = PlatformVideoEventType.VIDEO_RENDERING_START,
                         firstFrameCostMs = 0L
                     )
                 )
 
                 IMediaPlayer.MEDIA_INFO_AFTER_SEEK_FIRST_FRAME -> queuingSink.success(
-                    PlatformFsVideoEvent(
+                    PlatformVideoEvent(
                         playerId = playerId,
-                        eventType = PlatformFsVideoEventType.AFTER_SEEK_FIRST_FRAME,
+                        eventType = PlatformVideoEventType.AFTER_SEEK_FIRST_FRAME,
                         seekFirstFrameCostMs = extra.toLong()
                     )
                 )
@@ -421,30 +403,30 @@ abstract class FsVideoPlayer(
             if (width > 0 && height > 0) {
                 onVideoSizeUpdated(width, height)
                 queuingSink.success(
-                    PlatformFsVideoEvent(
+                    PlatformVideoEvent(
                         playerId = playerId,
                         width = width.toLong(),
                         height = height.toLong(),
                         sarNum = sarNum.toLong(),
                         sarDen = sarDen.toLong(),
-                        eventType = PlatformFsVideoEventType.VIDEO_SIZE_CHANGED
+                        eventType = PlatformVideoEventType.VIDEO_SIZE_CHANGED
                     )
                 )
             }
         }
         player.setOnSeekCompleteListener {
             queuingSink.success(
-                PlatformFsVideoEvent(
+                PlatformVideoEvent(
                     playerId = playerId,
-                    eventType = PlatformFsVideoEventType.SEEK_COMPLETE
+                    eventType = PlatformVideoEventType.SEEK_COMPLETE
                 )
             )
         }
         player.setOnTimedTextListener { _, text ->
             queuingSink.success(
-                PlatformFsVideoEvent(
+                PlatformVideoEvent(
                     playerId = playerId,
-                    eventType = PlatformFsVideoEventType.TIMED_TEXT,
+                    eventType = PlatformVideoEventType.TIMED_TEXT,
                     text = text?.text
                 )
             )

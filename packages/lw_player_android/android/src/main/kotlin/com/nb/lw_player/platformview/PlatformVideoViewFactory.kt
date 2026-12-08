@@ -1,7 +1,8 @@
 package com.nb.lw_player.platformview
 
 import android.content.Context
-import com.play.fsplayer_android.LwPlayerAndroidPlugin
+import com.nb.lw_player.LwPlayerAndroidPlugin
+
 
 import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
