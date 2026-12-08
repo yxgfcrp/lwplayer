@@ -17,10 +17,18 @@ class FullscreenPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      resizeToAvoidBottomInset: false,
-      body: builder?.call(context, controller, videoView, scope) ?? videoView,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          scope.exit();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        resizeToAvoidBottomInset: false,
+        body: builder?.call(context, controller, videoView, scope) ?? videoView,
+      ),
     );
   }
 }

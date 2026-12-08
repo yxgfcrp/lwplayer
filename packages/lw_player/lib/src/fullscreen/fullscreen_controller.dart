@@ -12,11 +12,9 @@ class FullscreenController {
     required this.context,
     required this.playerListenable,
     required this.onChanged,
-    required bool isPlatformView,
     required FullscreenConfig config,
     PlayerWidgetBuilder? controlsBuilder,
-  })  : _isPlatformView = isPlatformView,
-        _config = config,
+  })  : _config = config,
         _controlsBuilder = controlsBuilder {
     _systemUi = SystemUiDelegate(() => _config);
   }
@@ -25,7 +23,6 @@ class FullscreenController {
   final ValueListenable<PlayerController> playerListenable;
   final ValueChanged<bool> onChanged;
 
-  bool _isPlatformView;
   FullscreenConfig _config;
   PlayerWidgetBuilder? _controlsBuilder;
 
@@ -34,7 +31,6 @@ class FullscreenController {
 
   Route<void>? _fullscreenRoute;
   bool _isFullscreen = false;
-  bool _isExitNotified = false;
   bool _isDisposed = false;
   bool _hasPendingRevision = false;
 
@@ -43,13 +39,11 @@ class FullscreenController {
   bool get isFullscreen => _isFullscreen;
 
   FullscreenScope get scope => FullscreenScope(
-    isFullscreen: _isFullscreen,
-    enter: enter,
-    exit: exit,
-    toggle: toggle,
-  );
-
-  // ==================== 生命周期与状态更新 ====================
+        isFullscreen: _isFullscreen,
+        enter: enter,
+        exit: exit,
+        toggle: toggle,
+      );
 
   void _bumpRevision() {
     if (_isDisposed || !_isFullscreen) return;
@@ -68,27 +62,17 @@ class FullscreenController {
     }
   }
 
-  /// 当底层视频视图标识（如 playerId 或 viewType）变更时，通知全屏路由重建视频画面
-  void notifySurfaceChanged({bool? isPlatformView}) {
-    if (isPlatformView != null) {
-      _isPlatformView = isPlatformView;
-    }
-    _bumpRevision();
-  }
+  /// 当底层视频视图标识变更时，通知全屏路由重建视频画面
+  void notifySurfaceChanged() => _bumpRevision();
 
   /// 原地更新配置与界面构建器，保持当前全屏会话不中断
   void update({
-    bool? isPlatformView,
     FullscreenConfig? config,
     PlayerWidgetBuilder? controlsBuilder,
     bool clearControlsBuilder = false,
   }) {
     var hasChanges = false;
 
-    if (isPlatformView != null && _isPlatformView != isPlatformView) {
-      _isPlatformView = isPlatformView;
-      hasChanges = true;
-    }
     if (config != null && _config != config) {
       _config = config;
       hasChanges = true;
@@ -97,8 +81,7 @@ class FullscreenController {
     if (clearControlsBuilder && _controlsBuilder != null) {
       _controlsBuilder = null;
       hasChanges = true;
-    } else if (controlsBuilder != null &&
-        _controlsBuilder != controlsBuilder) {
+    } else if (controlsBuilder != null && _controlsBuilder != controlsBuilder) {
       _controlsBuilder = controlsBuilder;
       hasChanges = true;
     }
@@ -124,8 +107,6 @@ class FullscreenController {
     }
   }
 
-  // ==================== 全屏进出调度 ====================
-
   Future<void> enter() async {
     if (_isDisposed ||
         _isFullscreen ||
@@ -134,7 +115,6 @@ class FullscreenController {
       return;
     }
 
-    _isExitNotified = false;
     await _systemUi.enter(_player.value.size);
 
     if (_isDisposed || !context.mounted) {
@@ -149,19 +129,12 @@ class FullscreenController {
     _fullscreenRoute = route;
 
     try {
-      await Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push<void>(route);
+      await Navigator.of(context, rootNavigator: true).push<void>(route);
     } finally {
       _fullscreenRoute = null;
       await _systemUi.restore();
-      final currentIsPlatformView =
-          _player.viewType == VideoViewType.platformView;
-      if (currentIsPlatformView) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!_isDisposed && context.mounted) _finalizeExit();
-        });
+      if (_player.viewType == VideoViewType.platformView) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _finalizeExit());
       } else {
         _finalizeExit();
       }
@@ -171,13 +144,12 @@ class FullscreenController {
   Future<void> exit() async {
     if (_isDisposed || !_isFullscreen || !context.mounted) return;
     final navigator = Navigator.of(context, rootNavigator: true);
-    if (!navigator.canPop()) return;
-    await _popRouteAndRestoreUi(navigator);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
   Future<void> toggle() => _isFullscreen ? exit() : enter();
-
-  // ==================== 内部辅助方法 ====================
 
   void _dispatchFullscreenChanged(bool isFull) {
     onChanged(isFull);
@@ -185,51 +157,29 @@ class FullscreenController {
   }
 
   void _finalizeExit() {
-    if (_isDisposed || !context.mounted) return;
+    if (_isDisposed || !context.mounted || !_isFullscreen) return;
     _isFullscreen = false;
-    if (!_isExitNotified) {
-      _isExitNotified = true;
-      _dispatchFullscreenChanged(false);
-    }
-  }
-
-  Future<void> _popRouteAndRestoreUi(NavigatorState navigator) async {
-    if (!navigator.mounted || !navigator.canPop()) return;
-    await _systemUi.restore();
-    if (navigator.mounted && navigator.canPop()) {
-      navigator.pop();
-    }
+    _dispatchFullscreenChanged(false);
   }
 
   Route<void> _createFullscreenRoute() {
+    final routeScope = FullscreenScope(
+      isFullscreen: true,
+      enter: () async {},
+      exit: exit,
+      toggle: exit,
+    );
+
     return PageRouteBuilder<void>(
       opaque: false,
       transitionDuration: _config.transitionDuration,
       reverseTransitionDuration: _config.transitionDuration,
       pageBuilder: (routeContext, animation, secondaryAnimation) {
-        Future<void> handleRouteExit() async {
-          await _popRouteAndRestoreUi(Navigator.of(routeContext));
-        }
-
-        final routeScope = FullscreenScope(
-          isFullscreen: true,
-          enter: () async {},
-          exit: handleRouteExit,
-          toggle: handleRouteExit,
-        );
-
         return ListenableBuilder(
           listenable: Listenable.merge([playerListenable, _revisionNotifier]),
           builder: (_, __) {
             final currentPlayer = playerListenable.value;
-            final surface = SizedBox.expand(
-              child: PlayerSurface(
-                player: currentPlayer,
-                isPlatformView:
-                currentPlayer.viewType == VideoViewType.platformView,
-                isFullscreen: true,
-              ),
-            );
+            final surface = PlayerSurface(player: currentPlayer);
 
             if (_config.routePageBuilder != null) {
               return _config.routePageBuilder!(
@@ -252,7 +202,7 @@ class FullscreenController {
         );
       },
       transitionsBuilder:
-      _config.transitionsBuilder ?? (_, __, ___, child) => child,
+          _config.transitionsBuilder ?? (_, __, ___, child) => child,
     );
   }
 }

@@ -1,34 +1,42 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
 
-enum FullscreenDrawerType { none, speed, episodes }
+enum SideDrawerType { none, speed, episodes }
 
-/// 全屏右侧圆角侧边抽屉（支持倍速切换 & 选集）
-class FullscreenSideDrawer extends StatelessWidget {
-  const FullscreenSideDrawer({
+/// 播放器侧边圆角抽屉（支持倍速切换 & 选集）
+class SideDrawer extends StatelessWidget {
+  const SideDrawer({
     super.key,
     required this.type,
     required this.controller,
     required this.playlistController,
     required this.accentColor,
     required this.onClose,
+    this.width = 280,
   });
 
   static const List<double> _speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
-  final FullscreenDrawerType type;
+  final SideDrawerType type;
   final PlayerController controller;
   final PlaylistController? playlistController;
   final Color accentColor;
   final VoidCallback onClose;
 
+  final double width;
+
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final resolvedWidth = math.min(width, screenWidth * 0.85);
+
     return Positioned(
       top: 12,
       bottom: 12,
       right: 12,
-      width: 280,
+      width: resolvedWidth,
       child: SafeArea(
         left: false,
         child: Container(
@@ -38,7 +46,7 @@ class FullscreenSideDrawer extends StatelessWidget {
             border: Border.all(color: Colors.white12),
           ),
           padding: const EdgeInsets.all(16),
-          child: type == FullscreenDrawerType.speed
+          child: type == SideDrawerType.speed
               ? _buildSpeedList()
               : _buildEpisodeList(playlistController!),
         ),

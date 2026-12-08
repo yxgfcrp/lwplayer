@@ -1,6 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
 
+///锁屏按钮
+class LockOverlay extends StatelessWidget {
+  const LockOverlay({
+    super.key,
+    required this.visible,
+    required this.isLocked,
+    required this.accentColor,
+    required this.onToggle,
+  });
+
+  final bool visible;
+  final bool isLocked;
+  final Color accentColor;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 24,
+      top: 0,
+      bottom: 0,
+      child: SafeArea(
+        right: false,
+        child: Center(
+          child: ControlFadeOverlay(
+            visible: visible,
+            child: ControlRoundIconButton(
+              icon: isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+              iconColor: isLocked ? accentColor : Colors.white,
+              onTap: onToggle,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 统一的渐隐渐显与点击穿透控制容器
 class ControlFadeOverlay extends StatelessWidget {
   const ControlFadeOverlay({
@@ -28,13 +66,12 @@ class PlayerLoadingIndicator extends StatelessWidget {
     super.key,
     required this.controller,
     required this.accentColor,
-    this.padding = 16,
     this.size = 28,
   });
 
   final PlayerController controller;
   final Color accentColor;
-  final double padding;
+
   final double size;
 
   @override
@@ -46,19 +83,17 @@ class PlayerLoadingIndicator extends StatelessWidget {
         if (!isLoading) return const SizedBox.shrink();
         return Center(
           child: Container(
-            padding: EdgeInsets.all(padding),
+            width: size,
+            height: size,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Colors.black54,
               shape: BoxShape.circle,
             ),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: accentColor,
-                strokeCap: StrokeCap.round,
-              ),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: accentColor,
+              strokeCap: StrokeCap.round,
             ),
           ),
         );
@@ -170,16 +205,15 @@ class ControlRoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.all(padding),
-          child: Icon(icon, color: iconColor, size: size),
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.all(padding),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          shape: BoxShape.circle,
         ),
+        child: Icon(icon, color: iconColor, size: size),
       ),
     );
   }
@@ -202,23 +236,22 @@ class ControlPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isHighlighted
-          ? accentColor.withValues(alpha: 0.25)
-          : Colors.white.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isHighlighted ? accentColor : Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: isHighlighted
+              ? accentColor.withValues(alpha: 0.25)
+              : Colors.white.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isHighlighted ? accentColor : Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),
@@ -227,7 +260,7 @@ class ControlPillButton extends StatelessWidget {
 }
 
 /// 播放器时间格式化（自动兼容超过 1 小时的视频）
-String formatPlayerDuration(Duration d) {
+String formatDuration(Duration d) {
   final hours = d.inHours;
   final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
   final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');

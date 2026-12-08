@@ -8,16 +8,50 @@ import 'package:lw_player/lw_player.dart';
 ///
 /// 负责管理播放器生命周期、播放控制、音视频轨道切换、外挂字幕、画面特效及实时 PCM 音频流。
 ///
-/// ### 渲染视图模式（[viewType]）选型提示：
-/// * **[VideoViewType.textureView]**：外接纹理渲染，滑动列表与层级叠加性能最佳。
-///   **注意（iOS 平台限制）**：该模式仅输出原始解码帧，不支持fsplayer内核渲染外挂/内嵌字幕、色彩调节（亮度/饱和度/对比度）、画面旋转及特效截图。
-/// * **[VideoViewType.platformView]**：原生视图渲染。
-///   **在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，必须指定此模式。**
+/// ---
+///
+/// ### 渲染视图模式（[viewType]）选型提示
+///
+/// #### 1. [VideoViewType.textureView] — 外接纹理渲染
+///
+/// > Android 为 `SurfaceProducer`，iOS 为 `FlutterTexture`。
+///
+/// 性能最佳，零原生 View 节点开销，建议 **Feed 流滑动、圆角裁剪及多控件叠加** 场景优先使用。
+///
+/// - **画面缩放适配**
+///   Android 与 iOS 端的画面比例适配（适应 / 裁剪铺满 / 拉伸填充）均**由 Dart 层（`FittedBox`）统一接管实现**。
+///
+///   原因在于：外接纹理若按视频原始宽高初始化，底层无法直接体现裁剪铺满效果；而若随外部 `LwPlayer`
+///   容器宽高变化动态调用 `SurfaceProducer.setSize()`，每次尺寸更新都必须重新执行 `player.setSurface()`
+///   换绑纹理，在多次进出全屏后极易引发原生缓冲队列卡顿、画面错乱甚至崩溃。
+///
+///   目前暂未找到兼顾原生直出裁剪与全屏零重建开销的更优方案，故统一交由 Dart 层安全处理
+///   （**如果您有更好的底层实现思路，非常欢迎提交 PR 共建！**）。
+///
+/// - **Android 端**
+///   完整支持字幕渲染、色彩调节与画面旋转。
+///
+/// - **iOS 端限制**
+///   此模式下仅输出解码后的原始视频帧（`CVPixelBuffer`），**不支持**以下能力：
+///   - 内嵌 / 外挂字幕渲染
+///   - 色彩调节
+///   - 画面三轴旋转
+///   - 特效截图 / 带特效截图
+///
+/// #### 2. [VideoViewType.platformView] — 原生视图嵌入
+///
+/// > Android 为原生 `TextureView`，iOS 为原生 `UIView`。
+///
+/// 画面缩放直接由底层原生渲染管线接管，支持完整的视图层级动画与圆角裁剪（无 `SurfaceView` 图层穿孔问题）。
+///
+/// - **iOS 端全功能解锁（必选）**
+///   在 iOS 平台上使用 **字幕、色彩滤镜、画面旋转或特效截图** 时，**必须使用此模式**。
+///
 class PlayerController extends ValueNotifier<PlayerValue> {
   PlayerController(
     this.dataSource, {
     this.autoPlay = true,
-    required this.viewType,
+    this.viewType = VideoViewType.textureView,
     this.options = const [],
   }) : super(const PlayerValue.uninitialized());
 
@@ -254,7 +288,6 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     super.dispose();
   }
 
-  /// 外部调度器（如切集时）用于在正式初始化前立即将状态置为缓冲中，避免 UI 出现状态空档
   void markBuffering() {
     if (_isDisposed) return;
     value = value.copyWith(isBuffering: true, clearError: true);

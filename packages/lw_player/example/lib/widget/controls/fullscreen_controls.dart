@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
+import 'package:lw_player_example/widget/components/fullscreen_bars.dart';
+import 'package:lw_player_example/widget/components/gesture_hud_overlay.dart';
+import 'package:lw_player_example/widget/components/player_primitives.dart';
+import 'package:lw_player_example/widget/components/side_drawer.dart';
 
-import 'package:lw_player_example/components/fullscreen_bars.dart';
-import 'package:lw_player_example/components/gesture_hud.dart';
-import 'package:lw_player_example/components/player_primitives.dart';
-import 'package:lw_player_example/components/side_drawer.dart';
+
 
 /// 全屏控制界面
 class FullscreenControls extends StatefulWidget {
@@ -36,7 +37,8 @@ class _FullscreenControlsState extends State<FullscreenControls> {
   bool _isLocked = false;
 
   Timer? _hideTimer;
-  FullscreenDrawerType _drawerType = FullscreenDrawerType.none;
+  SideDrawerType _drawerType = SideDrawerType.none;
+
   @override
   void didUpdateWidget(covariant FullscreenControls oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -56,7 +58,7 @@ class _FullscreenControlsState extends State<FullscreenControls> {
     _hideTimer = Timer(_autoHideDelay, () {
       if (!mounted) return;
       if (widget.controller.value.isPlaying &&
-          _drawerType == FullscreenDrawerType.none) {
+          _drawerType == SideDrawerType.none) {
         setState(() => _showControls = false);
       }
     });
@@ -65,8 +67,8 @@ class _FullscreenControlsState extends State<FullscreenControls> {
   void _cancelHideTimer() => _hideTimer?.cancel();
 
   void _handleScreenTap() {
-    if (_drawerType != FullscreenDrawerType.none) {
-      setState(() => _drawerType = FullscreenDrawerType.none);
+    if (_drawerType != SideDrawerType.none) {
+      setState(() => _drawerType = SideDrawerType.none);
       _restartHideTimer();
       return;
     }
@@ -81,12 +83,12 @@ class _FullscreenControlsState extends State<FullscreenControls> {
   void _toggleLock() {
     setState(() {
       _isLocked = !_isLocked;
-      if (_isLocked) _drawerType = FullscreenDrawerType.none;
+      if (_isLocked) _drawerType = SideDrawerType.none;
     });
     _restartHideTimer();
   }
 
-  void _openDrawer(FullscreenDrawerType type) {
+  void _openDrawer(SideDrawerType type) {
     _cancelHideTimer();
     setState(() {
       _drawerType = type;
@@ -95,16 +97,16 @@ class _FullscreenControlsState extends State<FullscreenControls> {
   }
 
   void _closeDrawer() {
-    setState(() => _drawerType = FullscreenDrawerType.none);
+    setState(() => _drawerType = SideDrawerType.none);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FullscreenGestureLayer(
+    return GestureLayer(
       controller: widget.controller,
       accentColor: widget.accentColor,
       isLocked: _isLocked,
-      isDrawerOpen: _drawerType != FullscreenDrawerType.none,
+      isDrawerOpen: _drawerType != SideDrawerType.none,
       onTap: _handleScreenTap,
       onDoubleTap: () {
         widget.controller.playOrPause();
@@ -118,7 +120,7 @@ class _FullscreenControlsState extends State<FullscreenControls> {
             controller: widget.controller,
             accentColor: widget.accentColor,
           ),
-          FullscreenLockOverlay(
+          LockOverlay(
             visible: _showControls,
             isLocked: _isLocked,
             accentColor: widget.accentColor,
@@ -137,14 +139,13 @@ class _FullscreenControlsState extends State<FullscreenControls> {
               accentColor: widget.accentColor,
               onInteractionStart: _cancelHideTimer,
               onInteractionEnd: _restartHideTimer,
-              onOpenSpeedDrawer: () => _openDrawer(FullscreenDrawerType.speed),
-              onOpenEpisodeDrawer: () =>
-                  _openDrawer(FullscreenDrawerType.episodes),
+              onOpenSpeedDrawer: () => _openDrawer(SideDrawerType.speed),
+              onOpenEpisodeDrawer: () => _openDrawer(SideDrawerType.episodes),
               onExitFullscreen: widget.onExitFullscreen,
             ),
           ],
-          if (_drawerType != FullscreenDrawerType.none)
-            FullscreenSideDrawer(
+          if (_drawerType != SideDrawerType.none)
+            SideDrawer(
               type: _drawerType,
               controller: widget.controller,
               playlistController: widget.playlistController,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
-
-import 'package:lw_player_example/components/player_primitives.dart';
+import 'package:lw_player_example/widget/components/player_primitives.dart';
 
 enum _GestureType { none, seek, brightness, volume }
 
@@ -22,9 +21,9 @@ class _GestureHudState {
   final double ratio;
 }
 
-/// 全屏手势与 HUD 提示层（局部 ValueNotifier 驱动，滑动 0 整树重绘）
-class FullscreenGestureLayer extends StatefulWidget {
-  const FullscreenGestureLayer({
+
+class GestureLayer extends StatefulWidget {
+  const GestureLayer({
     super.key,
     required this.controller,
     required this.accentColor,
@@ -44,11 +43,11 @@ class FullscreenGestureLayer extends StatefulWidget {
   final Widget child;
 
   @override
-  State<FullscreenGestureLayer> createState() => _FullscreenGestureLayerState();
+  State<GestureLayer> createState() => _GestureLayerState();
 }
 
-class _FullscreenGestureLayerState extends State<FullscreenGestureLayer> {
-  final  _hudNotifier = ValueNotifier(const _GestureHudState());
+class _GestureLayerState extends State<GestureLayer> {
+  final _hudNotifier = ValueNotifier(const _GestureHudState());
 
   _GestureType _activeType = _GestureType.none;
   double _dx = 0;
@@ -61,7 +60,7 @@ class _FullscreenGestureLayerState extends State<FullscreenGestureLayer> {
   double _originSpeed = 1.0;
 
   @override
-  void didUpdateWidget(covariant FullscreenGestureLayer oldWidget) {
+  void didUpdateWidget(covariant GestureLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       _resetGesture();
@@ -137,7 +136,7 @@ class _FullscreenGestureLayerState extends State<FullscreenGestureLayer> {
               ? Icons.fast_forward_rounded
               : Icons.fast_rewind_rounded,
           label:
-          '${formatPlayerDuration(_targetPos)} / ${formatPlayerDuration(widget.controller.value.duration)}',
+              '${formatDuration(_targetPos)} / ${formatDuration(widget.controller.value.duration)}',
           ratio: totalMs > 0
               ? (_targetPos.inMilliseconds / totalMs).clamp(0.0, 1.0)
               : 0.0,

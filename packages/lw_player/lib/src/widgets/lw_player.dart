@@ -6,15 +6,15 @@ import 'package:lw_player/src/fullscreen/fullscreen_controller.dart';
 
 class LwPlayer extends StatefulWidget {
   const LwPlayer(
-    this.controller, {
-    super.key,
-    this.width,
-    this.height,
-    this.aspectRatio,
-    this.pauseOnBackground = true,
-    this.fullscreenConfig = const FullscreenConfig(),
-    this.controlsBuilder,
-  });
+      this.controller, {
+        super.key,
+        this.width,
+        this.height,
+        this.aspectRatio,
+        this.pauseOnBackground = true,
+        this.fullscreenConfig = const FullscreenConfig(),
+        this.controlsBuilder,
+      });
 
   final PlayerController controller;
 
@@ -46,13 +46,11 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   FullscreenController? _fullscreenController;
 
   late final _playerNotifier =
-      ValueNotifier<PlayerController>(widget.controller);
+  ValueNotifier<PlayerController>(widget.controller);
 
   PlayerController get _player => widget.controller;
 
   bool get _isFullscreen => _fullscreenController?.isFullscreen ?? false;
-
-  bool get _isPlatformView => _player.viewType == VideoViewType.platformView;
 
   FullscreenController get _activeFullscreenController =>
       _fullscreenController ??= _buildFullscreenController();
@@ -149,9 +147,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
         _attachedPlayerId = latestId;
         _shouldResumeOnForeground = false;
       });
-      _fullscreenController?.notifySurfaceChanged(
-        isPlatformView: _isPlatformView,
-      );
+      _fullscreenController?.notifySurfaceChanged();
     }
   }
 
@@ -160,7 +156,6 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
       context: context,
       playerListenable: _playerNotifier,
       config: widget.fullscreenConfig,
-      isPlatformView: _isPlatformView,
       controlsBuilder: widget.controlsBuilder,
       onChanged: (_) {
         if (mounted) setState(() {});
@@ -169,9 +164,9 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   }
 
   void _syncFullscreenState(
-    LwPlayer oldWidget, {
-    required bool isPlayerSwitched,
-  }) {
+      LwPlayer oldWidget, {
+        required bool isPlayerSwitched,
+      }) {
     final fsController = _fullscreenController;
     if (fsController == null) return;
 
@@ -186,12 +181,11 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
     final isBuilderChanged =
         oldWidget.controlsBuilder != widget.controlsBuilder;
 
-    if (!isPlayerSwitched && !isConfigChanged && !isBuilderChanged) {
+    if (!isConfigChanged && !isBuilderChanged) {
       return;
     }
 
     fsController.update(
-      isPlatformView: isPlayerSwitched ? _isPlatformView : null,
       config: isConfigChanged ? widget.fullscreenConfig : null,
       controlsBuilder: isBuilderChanged ? widget.controlsBuilder : null,
       clearControlsBuilder: isBuilderChanged && widget.controlsBuilder == null,
@@ -202,7 +196,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     Widget content = _isFullscreen
         ? widget.fullscreenConfig.inlineSlotBuilder?.call(context) ??
-            const SizedBox.shrink()
+        const SizedBox.shrink()
         : _buildInlineContent(context);
 
     final targetAspectRatio =
@@ -228,11 +222,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   }
 
   Widget _buildInlineContent(BuildContext context) {
-    final surface = PlayerSurface(
-      player: _player,
-      isPlatformView: _isPlatformView,
-      isFullscreen: false,
-    );
+    final surface = PlayerSurface(player: _player);
 
     if (widget.controlsBuilder != null) {
       return widget.controlsBuilder!(

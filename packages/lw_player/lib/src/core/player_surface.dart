@@ -6,16 +6,14 @@ class PlayerSurface extends StatelessWidget {
   const PlayerSurface({
     super.key,
     required this.player,
-    required this.isPlatformView,
-    required this.isFullscreen,
   });
 
   final PlayerController player;
-  final bool isPlatformView;
-  final bool isFullscreen;
 
   @override
   Widget build(BuildContext context) {
+    final isPlatformView = player.viewType == VideoViewType.platformView;
+
     return ValueSelectorBuilder<PlayerValue, (int, Size, ScalingMode)>(
       valueListenable: player,
       selector: (v) => (player.playerId, v.size, v.scalingMode),
@@ -26,10 +24,7 @@ class PlayerSurface extends StatelessWidget {
         final nativeView = LwPlayerPlatform.instance.buildView(playerId);
 
         if (isPlatformView) {
-          return KeyedSubtree(
-            key: ValueKey('lw_${playerId}_$isFullscreen'),
-            child: nativeView,
-          );
+          return nativeView;
         }
 
         if (videoSize.width <= 0 || videoSize.height <= 0) {
@@ -37,7 +32,6 @@ class PlayerSurface extends StatelessWidget {
         }
 
         return ClipRect(
-          key: ValueKey('lw_surface_${playerId}_$isFullscreen'),
           child: SizedBox.expand(
             child: FittedBox(
               fit: scalingMode.boxFit,
@@ -56,8 +50,8 @@ class PlayerSurface extends StatelessWidget {
 
 extension _ScalingModeToBoxFit on ScalingMode {
   BoxFit get boxFit => switch (this) {
-    ScalingMode.aspectFit => BoxFit.contain,
-    ScalingMode.aspectFill => BoxFit.cover,
-    ScalingMode.fill => BoxFit.fill,
-  };
+        ScalingMode.aspectFit => BoxFit.contain,
+        ScalingMode.aspectFill => BoxFit.cover,
+        ScalingMode.fill => BoxFit.fill,
+      };
 }

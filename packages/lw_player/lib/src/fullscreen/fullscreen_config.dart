@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lw_player/lw_player.dart';
@@ -78,6 +79,36 @@ class FullscreenConfig {
       inlineSlotBuilder: inlineSlotBuilder ?? this.inlineSlotBuilder,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is FullscreenConfig &&
+        other.autoDetectOrientation == autoDetectOrientation &&
+        listEquals(other.fullscreenOrientations, fullscreenOrientations) &&
+        listEquals(other.exitOrientations, exitOrientations) &&
+        listEquals(other.exitSystemOverlays, exitSystemOverlays) &&
+        other.transitionDuration == transitionDuration &&
+        other.opaque == opaque &&
+        other.onFullscreenChanged == onFullscreenChanged &&
+        other.routePageBuilder == routePageBuilder &&
+        other.transitionsBuilder == transitionsBuilder &&
+        other.inlineSlotBuilder == inlineSlotBuilder;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        autoDetectOrientation,
+        Object.hashAll(fullscreenOrientations),
+        Object.hashAll(exitOrientations),
+        Object.hashAll(exitSystemOverlays),
+        transitionDuration,
+        opaque,
+        onFullscreenChanged,
+        routePageBuilder,
+        transitionsBuilder,
+        inlineSlotBuilder,
+      );
 }
 
 /// 视图层全屏操作Scope

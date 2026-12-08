@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:lw_player/lw_player.dart';
 
@@ -11,7 +12,7 @@ class SystemUiDelegate {
 
   bool _restored = true;
 
-  /// 进入全屏前调用：immersiveSticky + 目标方向。
+  /// 进入全屏前调用：immersiveSticky + 目标方向
   Future<void> enter(Size videoSize) async {
     _restored = false;
 
@@ -29,10 +30,17 @@ class SystemUiDelegate {
     _restored = true;
 
     final config = _config;
-    await SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: config.exitSystemOverlays,
-    );
+    if (setEquals(
+      config.exitSystemOverlays.toSet(),
+      SystemUiOverlay.values.toSet(),
+    )) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: config.exitSystemOverlays,
+      );
+    }
     await SystemChrome.setPreferredOrientations(config.exitOrientations);
   }
 
@@ -40,7 +48,7 @@ class SystemUiDelegate {
     final config = _config;
     final hasValidSize = videoSize.width > 0 && videoSize.height > 0;
     if (config.autoDetectOrientation && hasValidSize) {
-      return videoSize.width >= videoSize.height
+      return videoSize.width > videoSize.height
           ? const [
               DeviceOrientation.landscapeLeft,
               DeviceOrientation.landscapeRight,

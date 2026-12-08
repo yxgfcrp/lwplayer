@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
 
-import 'package:lw_player_example/components/player_primitives.dart';
+import 'package:lw_player_example/widget/components/player_primitives.dart';
 
 /// 小屏专属精简控制栏
 class InlineControls extends StatefulWidget {
@@ -64,9 +64,7 @@ class _InlineControlsState extends State<InlineControls> {
           PlayerLoadingIndicator(
             controller: widget.controller,
             accentColor: widget.accentColor,
-            padding: 14,
             size: 26,
-
           ),
           ControlFadeOverlay(
             visible: _showControls,
@@ -95,9 +93,8 @@ class _InlineControlsState extends State<InlineControls> {
         final (isPlaying, isLoading) = selected;
         if (isLoading) return const SizedBox.shrink();
         return ControlRoundIconButton(
-          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
           size: 32,
-          padding: 12,
+          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
           onTap: () {
             widget.controller.playOrPause();
             _restartHideTimer();
@@ -123,7 +120,7 @@ class _InlineControlsState extends State<InlineControls> {
             valueListenable: widget.controller,
             selector: (v) => v.position,
             builder: (_, pos, __) => Text(
-              formatPlayerDuration(pos),
+              formatDuration(pos),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11,
@@ -146,7 +143,7 @@ class _InlineControlsState extends State<InlineControls> {
             valueListenable: widget.controller,
             selector: (v) => v.duration,
             builder: (_, dur, __) => Text(
-              formatPlayerDuration(dur),
+              formatDuration(dur),
               style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 11,

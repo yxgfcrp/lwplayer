@@ -3,10 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
-
-import 'components/fullscreen_controls.dart';
-import 'components/inline_controls.dart';
-import 'episode_demo.dart';
+import 'package:lw_player_example/demo/panel_scale_demo.dart';
+import 'package:lw_player_example/demo/playlist_demo.dart';
+import 'package:lw_player_example/player_options.dart';
+import 'package:lw_player_example/widget/controls/fullscreen_controls.dart';
+import 'package:lw_player_example/widget/controls/inline_controls.dart';
 
 class _PcmDebugInfo {
   const _PcmDebugInfo({
@@ -313,14 +314,17 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
             width: double.infinity,
             height: 250,
             controlsBuilder: (context, controller, videoView, scope) {
+              final instanceId = identityHashCode(controller);
               if (scope.isFullscreen) {
                 return FullscreenControls(
+                  key: Key('full-$instanceId'),
                   controller: controller,
                   videoView: videoView,
                   onExitFullscreen: scope.exit,
                 );
               }
               return InlineControls(
+                key: Key('inline-$instanceId'),
                 controller: controller,
                 videoView: videoView,
                 onEnterFullscreen: scope.enter,
@@ -335,16 +339,26 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // ---------- 一、剧集播放 / 视图选择 ----------
-                  _card('一、剧集播放 / 视图选择', [
-                    _smallBtn('剧集播放', () async {
-                      await _controller.pause();
-                      if (!context.mounted) return;
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const EpisodeDemo(),
-                        ),
-                      );
-                    }),
+                  _card('一、Player类型 / 视图选择', [
+                    _btnRow('类型', [
+                      _smallBtn('剧集播放', () async {
+                        await _controller.pause();
+                        if (!context.mounted) return;
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PlaylistDemo(),
+                          ),
+                        );
+                      }),
+                      _smallBtn('全屏缩放', () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PanelScaleDemo(),
+                          ),
+                        );
+                      }),
+                    ]),
+
                     Row(
                       children: [
                         const SizedBox(width: 40, child: Text('视图')),

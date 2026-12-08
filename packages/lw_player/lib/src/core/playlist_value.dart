@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:lw_player/lw_player.dart';
 
-
-
 /// 播放列表循环模式
 enum PlaylistLoopMode {
   /// 顺序播放（播完最后一集停止）
@@ -14,7 +12,6 @@ enum PlaylistLoopMode {
   /// 单集循环（当前集循环播放，不自动跳下一集）
   single,
 }
-
 
 /// 剧集播放列表实时状态快照
 @immutable
@@ -48,16 +45,16 @@ class PlaylistValue {
 
   PlayerDataSource? get currentEpisode =>
       (currentIndex >= 0 && currentIndex < episodes.length)
-      ? episodes[currentIndex]
-      : null;
+          ? episodes[currentIndex]
+          : null;
 
   bool get hasPrevious =>
       episodes.isNotEmpty &&
-      (currentIndex > 0 || loopMode == PlaylistLoopMode.all);
+          (currentIndex > 0 || loopMode == PlaylistLoopMode.all);
 
   bool get hasNext =>
       episodes.isNotEmpty &&
-      (currentIndex < episodes.length - 1 || loopMode == PlaylistLoopMode.all);
+          (currentIndex < episodes.length - 1 || loopMode == PlaylistLoopMode.all);
 
   PlaylistValue copyWith({
     List<PlayerDataSource>? episodes,
@@ -74,4 +71,24 @@ class PlaylistValue {
       autoPlayNext: autoPlayNext ?? this.autoPlayNext,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is PlaylistValue &&
+        listEquals(other.episodes, episodes) &&
+        other.currentIndex == currentIndex &&
+        other.player == player &&
+        other.loopMode == loopMode &&
+        other.autoPlayNext == autoPlayNext;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(episodes),
+    currentIndex,
+    player,
+    loopMode,
+    autoPlayNext,
+  );
 }

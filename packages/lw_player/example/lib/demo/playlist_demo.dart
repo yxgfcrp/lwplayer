@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
+import 'package:lw_player_example/player_options.dart';
+import 'package:lw_player_example/widget/controls/fullscreen_controls.dart';
+import 'package:lw_player_example/widget/controls/inline_controls.dart';
 
-import 'components/fullscreen_controls.dart';
-import 'components/inline_controls.dart';
 
 
-class EpisodeDemo extends StatefulWidget {
-  const EpisodeDemo({super.key});
+class PlaylistDemo extends StatefulWidget {
+  const PlaylistDemo({super.key});
 
   @override
-  State<EpisodeDemo> createState() => _EpisodeDemoState();
+  State<PlaylistDemo> createState() => _PlaylistDemoState();
 }
 
-class _EpisodeDemoState extends State<EpisodeDemo> {
+class _PlaylistDemoState extends State<PlaylistDemo> {
   late final PlaylistController _playlistController;
 
   @override
@@ -22,7 +23,7 @@ class _EpisodeDemoState extends State<EpisodeDemo> {
       initialIndex: 0,
       autoPlay: true,
       autoPlayNext: true,
-      loopMode: PlaylistLoopMode.none,
+      loopMode: PlaylistLoopMode.single,
       viewType: VideoViewType.textureView,
       options: PlayerOptions.vod(),
       episodes: const [
@@ -51,71 +52,70 @@ class _EpisodeDemoState extends State<EpisodeDemo> {
     _playlistController.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('多剧集连播 Demo')),
-      body: Column(
-        children: [
-          ValueSelectorBuilder<PlaylistValue, PlayerController>(
-            valueListenable: _playlistController,
-            selector: (v) => v.player,
-            builder: (context, currentPlayer, _) {
-              return LwPlayer(
-                currentPlayer,
-                controlsBuilder: (context, controller, videoView, fullscreen) {
-                  if (fullscreen.isFullscreen) {
-                    return FullscreenControls(
-                      controller: controller,
-                      videoView: videoView,
-                      playlistController: _playlistController,
-                      onExitFullscreen: fullscreen.exit,
-                    );
-                  }
-                  return InlineControls(
+      body: CustomScrollView(
+        slivers: [
+          // 1. 播放器视图
+          SliverToBoxAdapter(
+            child: LwPlayers(
+              playlistController: _playlistController,
+              controlsBuilder: (context, controller, videoView, scope) {
+                if (scope.isFullscreen) {
+                  return FullscreenControls(
+                    key: ObjectKey(controller),
                     controller: controller,
                     videoView: videoView,
-                    onEnterFullscreen: fullscreen.enter,
+                    playlistController: _playlistController,
+                    onExitFullscreen: scope.exit,
                   );
-                },
-              );
-            },
+                }
+                return InlineControls(
+                  key: ObjectKey(controller),
+                  controller: controller,
+                  videoView: videoView,
+                  onEnterFullscreen: scope.enter,
+                );
+              },
+            ),
           ),
 
-          Expanded(
-            child: ValueSelectorBuilder<PlaylistValue, (int, int)>(
+          // 2. 剧集列表
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: ValueSelectorBuilder<PlaylistValue, (int, int)>(
               valueListenable: _playlistController,
               selector: (v) => (v.currentIndex, v.length),
               builder: (context, selected, _) {
                 final (currentIndex, length) = selected;
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                return SliverList.separated(
                   itemCount: length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final ep = _playlistController.episodes[index];
                     final isCurrent = index == currentIndex;
+                    const activeColor = Color(0xFFFF6699);
+
                     return ListTile(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                       tileColor: isCurrent
-                          ? const Color(0xFFFF6699).withValues(alpha: 0.12)
+                          ? activeColor.withValues(alpha: 0.12)
                           : Colors.grey.withValues(alpha: 0.08),
                       leading: Icon(
                         isCurrent
                             ? Icons.play_circle_fill_rounded
                             : Icons.movie_outlined,
-                        color: isCurrent ? const Color(0xFFFF6699) : null,
+                        color: isCurrent ? activeColor : null,
                       ),
                       title: Text(
                         ep.title ?? '第 ${index + 1} 集',
                         style: TextStyle(
-                          fontWeight: isCurrent
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isCurrent ? const Color(0xFFFF6699) : null,
+                          fontWeight: isCurrent ? FontWeight.bold : null,
+                          color: isCurrent ? activeColor : null,
                         ),
                       ),
                       onTap: () => _playlistController.playAt(index),

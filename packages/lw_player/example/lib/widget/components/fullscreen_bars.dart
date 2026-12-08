@@ -1,45 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
+import 'package:lw_player_example/widget/components/player_primitives.dart';
 
-import 'package:lw_player_example/components/player_primitives.dart';
 
-/// 全屏左侧锁屏按钮
-class FullscreenLockOverlay extends StatelessWidget {
-  const FullscreenLockOverlay({
-    super.key,
-    required this.visible,
-    required this.isLocked,
-    required this.accentColor,
-    required this.onToggle,
-  });
-
-  final bool visible;
-  final bool isLocked;
-  final Color accentColor;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: 24,
-      top: 0,
-      bottom: 0,
-      child: SafeArea(
-        right: false,
-        child: Center(
-          child: ControlFadeOverlay(
-            visible: visible,
-            child: ControlRoundIconButton(
-              icon: isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-              iconColor: isLocked ? accentColor : Colors.white,
-              onTap: onToggle,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// 全屏顶部返回栏与标题
 class FullscreenTopBar extends StatelessWidget {
@@ -234,7 +197,7 @@ class FullscreenBottomBar extends StatelessWidget {
       builder: (_, selected, __) {
         final (position, duration) = selected;
         return Text(
-          '${formatPlayerDuration(position)} / ${formatPlayerDuration(duration)}',
+          '${formatDuration(position)} / ${formatDuration(duration)}',
           style: const TextStyle(
             color: Colors.white,
             fontSize: 12,

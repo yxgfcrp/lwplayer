@@ -1,7 +1,7 @@
 import 'package:lw_player/lw_player.dart';
 
 /// 播放器底层内核配置预设集
-abstract final class PlayerOptions {
+class PlayerOptions {
   /// 1. 通用点播模式（适合长视频、多剧集、网课、本地视频）
   /// - [enableHardwareDecode]: 是否开启硬件解码（默认 true，降低发热与功耗）
   /// - [accurateSeek]: 是否开启精准 Seek（默认 true，拖动进度条不回弹）

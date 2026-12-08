@@ -28,30 +28,7 @@ class PlayerValue {
     this.subtitleText,
   });
 
-  const PlayerValue.uninitialized()
-    : this(duration: Duration.zero, isInitialized: false);
-
-  const PlayerValue.erroneous({this.errorWhat, this.errorExtra})
-    : duration = Duration.zero,
-      size = Size.zero,
-      position = Duration.zero,
-      isCompleted = false,
-      isInitialized = false,
-      isPlaying = false,
-      isLooping = false,
-      isBuffering = false,
-      volume = 1.0,
-      playbackSpeed = 1.0,
-      rotateDegrees = RotateDegrees.zero,
-      scalingMode = ScalingMode.aspectFit,
-      audioChannel = AudioChannel.stereo,
-      subtitleExtraDelay = 0.0,
-      audioExtraDelay = 0.0,
-      playbackState = PlaybackState.unknown,
-      firstFrameRendered = false, 
-      seekCompleted = false,
-      afterSeekFirstFrame = false,
-      subtitleText = null;
+  const PlayerValue.uninitialized() : this(duration: Duration.zero);
 
   /// 视频总时长（直播流或未初始化完成时通常为 [Duration.zero]）
   final Duration duration;
@@ -116,17 +93,16 @@ class PlayerValue {
   /// seek 后首帧是否渲染
   final bool afterSeekFirstFrame;
 
-  /// 当前字幕文本
+  /// 当前字幕文本 TODO 内核不回调 暂无任何作用
   final String? subtitleText;
 
   bool get hasError => errorWhat != null || errorExtra != null;
 
   double get aspectRatio {
-    if (!isInitialized || size.width == 0 || size.height == 0) {
+    if (!isInitialized || size.width <= 0 || size.height <= 0) {
       return 1.0;
     }
-    final double ar = size.width / size.height;
-    return ar <= 0 ? 1.0 : ar;
+    return size.width / size.height;
   }
 
   PlayerValue copyWith({
@@ -153,6 +129,7 @@ class PlayerValue {
     bool? seekCompleted,
     bool? afterSeekFirstFrame,
     String? subtitleText,
+    bool clearSubtitle = false,
   }) {
     return PlayerValue(
       duration: duration ?? this.duration,
@@ -176,7 +153,7 @@ class PlayerValue {
       firstFrameRendered: firstFrameRendered ?? this.firstFrameRendered,
       seekCompleted: seekCompleted ?? this.seekCompleted,
       afterSeekFirstFrame: afterSeekFirstFrame ?? this.afterSeekFirstFrame,
-      subtitleText: subtitleText ?? this.subtitleText,
+      subtitleText: clearSubtitle ? null : (subtitleText ?? this.subtitleText),
     );
   }
 
@@ -210,33 +187,32 @@ class PlayerValue {
 
   @override
   int get hashCode => Object.hashAll([
-    duration,
-    position,
-    isPlaying,
-    isLooping,
-    isBuffering,
-    volume,
-    playbackSpeed,
-    errorWhat,
-    errorExtra,
-    size,
-    rotateDegrees,
-    isInitialized,
-    isCompleted,
-    audioChannel,
-    subtitleExtraDelay,
-    audioExtraDelay,
-    scalingMode,
-    playbackState,
-    firstFrameRendered,
-    seekCompleted,
-    afterSeekFirstFrame,
-    subtitleText,
-  ]);
+        duration,
+        position,
+        isPlaying,
+        isLooping,
+        isBuffering,
+        volume,
+        playbackSpeed,
+        errorWhat,
+        errorExtra,
+        size,
+        rotateDegrees,
+        isInitialized,
+        isCompleted,
+        audioChannel,
+        subtitleExtraDelay,
+        audioExtraDelay,
+        scalingMode,
+        playbackState,
+        firstFrameRendered,
+        seekCompleted,
+        afterSeekFirstFrame,
+        subtitleText,
+      ]);
 
   @override
-  String toString() =>
-      'PlayerValue('
+  String toString() => 'PlayerValue('
       'duration: $duration, position: $position, '
       'isInitialized: $isInitialized, isPlaying: $isPlaying, '
       'isLooping: $isLooping, isBuffering: $isBuffering, '
