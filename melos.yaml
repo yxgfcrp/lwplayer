@@ -1,0 +1,8 @@
+name: lw_player
+
+packages:
+  - packages/**
+
+command:
+  bootstrap:
+    usePubspecOverrides: true

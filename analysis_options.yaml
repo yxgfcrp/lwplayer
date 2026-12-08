@@ -1,0 +1,11 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/build/**"
+    - "**/*.g.dart"
+
+linter:
+  rules:
+    # 兼容 Dart 3.0~3.6（老版本不支持多个同名 '_' 通配符参数，必须写 (_, __)）
+    unnecessary_underscores: false

@@ -1,0 +1,10 @@
+name: lw_player_workspace
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dev_dependencies:
+  flutter_lints: ">=3.0.0 <7.0.0"
+  melos: ">=6.0.0 <8.0.0"
