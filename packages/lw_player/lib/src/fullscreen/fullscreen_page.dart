@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:fsplayer/fsplayer.dart';
-import 'package:fsplayer/src/fullscreen/fullscreen_config.dart';
-
-
+import 'package:lw_player/lw_player.dart';
 
 class FullscreenPage extends StatelessWidget {
   const FullscreenPage({
@@ -14,9 +11,9 @@ class FullscreenPage extends StatelessWidget {
   });
 
   final FullscreenScope scope;
-  final FsPlayerController controller;
+  final PlayerController controller;
   final Widget videoView;
-  final FsPlayerWidgetBuilder? builder;
+  final PlayerWidgetBuilder? builder;
 
   @override
   Widget build(BuildContext context) {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,64 +8,23 @@ import 'package:lw_player/lw_player.dart';
 ///
 /// 负责管理播放器生命周期、播放控制、音视频轨道切换、外挂字幕、画面特效及实时 PCM 音频流。
 ///
-/// ### 渲染视图模式（[PlayerDataSource.viewType]）选型提示：
-/// * **[VideoViewType.textureView]（默认）**：外接纹理渲染，滑动列表与层级叠加性能最佳。
-///   **注意（iOS 平台限制）**：该模式仅输出原始解码帧，不支持渲染外挂/内嵌字幕、色彩调节（亮度/饱和度/对比度）、画面旋转及特效截图。
-/// * **[VideoViewType.platformView]**：原生视图渲染（Android 为 SurfaceView，iOS 为 UIKitView）。
+/// ### 渲染视图模式（[viewType]）选型提示：
+/// * **[VideoViewType.textureView]**：外接纹理渲染，滑动列表与层级叠加性能最佳。
+///   **注意（iOS 平台限制）**：该模式仅输出原始解码帧，不支持fsplayer内核渲染外挂/内嵌字幕、色彩调节（亮度/饱和度/对比度）、画面旋转及特效截图。
+/// * **[VideoViewType.platformView]**：原生视图渲染。
 ///   **在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，必须指定此模式。**
-class LwPlayerController extends ValueNotifier<LwPlayerValue> {
-  /// 通用数据源主构造器
-  LwPlayerController(this.dataSource, {this.autoPlay = true})
-    : super(const LwPlayerValue.uninitialized());
-
-  LwPlayerController.network(
-    Uri url, {
-    bool autoPlay = true,
-    List<Option> options = const [],
-    Map<String, String> httpHeaders = const <String, String>{},
-    VideoViewType viewType = VideoViewType.textureView,
-  }) : this(
-         LwPlayerDataSource.network(
-           url.toString(),
-           options: options,
-           httpHeaders: httpHeaders,
-           viewType: viewType,
-         ),
-         autoPlay: autoPlay,
-       );
-
-  LwPlayerController.file(
-    File file, {
-    bool autoPlay = true,
-    List<Option> options = const [],
-    VideoViewType viewType = VideoViewType.textureView,
-    Map<String, String> httpHeaders = const <String, String>{},
-  }) : this(
-         LwPlayerDataSource.file(
-           file,
-           options: options,
-           httpHeaders: httpHeaders,
-           viewType: viewType,
-         ),
-         autoPlay: autoPlay,
-       );
-
-  LwPlayerController.contentUri(
-    Uri contentUri, {
-    bool autoPlay = true,
-    List<Option> options = const [],
-    VideoViewType viewType = VideoViewType.textureView,
-  }) : this(
-         LwPlayerDataSource.contentUri(
-           contentUri,
-           options: options,
-           viewType: viewType,
-         ),
-         autoPlay: autoPlay,
-       );
+class PlayerController extends ValueNotifier<PlayerValue> {
+  PlayerController(
+    this.dataSource, {
+    this.autoPlay = true,
+    required this.viewType,
+    this.options = const [],
+  }) : super(const PlayerValue.uninitialized());
 
   final bool autoPlay;
-  final LwPlayerDataSource dataSource;
+  final List<Option> options;
+  final VideoViewType viewType;
+  final PlayerDataSource dataSource;
 
   static const int kUninitializedPlayerId = -1;
   int _playerId = kUninitializedPlayerId;
@@ -108,14 +66,13 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
 
     final creationOptions = CreationOptions(
       dataSource: source,
-      options: dataSource.options,
+      options: options,
       autoPlay: autoPlay,
-      viewType: dataSource.viewType,
+      viewType: viewType,
     );
 
     try {
-      _playerId =
-          (await LwPlayerPlatform.instance.create(creationOptions)) ??
+      _playerId = (await LwPlayerPlatform.instance.create(creationOptions)) ??
           kUninitializedPlayerId;
     } catch (e, st) {
       _creatingCompleter!.completeError(e, st);
@@ -130,6 +87,8 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
       _initializingCompleter!.completeError(err);
       return _initializingCompleter!.future;
     }
+
+    notifyListeners();
 
     void eventListener(VideoEvent event) {
       if (_isDisposed) return;
@@ -147,6 +106,7 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
             size: size,
             isInitialized: true,
             isPlaying: autoPlay,
+            isBuffering: false,
             isCompleted: false,
             clearError: true,
             firstFrameRendered: false,
@@ -188,7 +148,7 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
           }
 
         case VideoEventType.videoRenderingStart:
-          value = value.copyWith(firstFrameRendered: true);
+          value = value.copyWith(firstFrameRendered: true, isBuffering: false);
 
         case VideoEventType.seekComplete:
           _isSeeking = false;
@@ -250,12 +210,13 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
         timer.cancel();
         return;
       }
-      if (_isSeeking) return; // 正在 Seek 过程中，忽略旧进度覆盖，防止进度条回弹
-      try {
-        final pos = await LwPlayerPlatform.instance.getPosition(_playerId);
-        if (_isDisposed || !value.isPlaying || _isSeeking) return;
-        _updatePosition(pos);
-      } catch (_) {}
+      if (!_isSeeking) {
+        try {
+          final pos = await LwPlayerPlatform.instance.getPosition(_playerId);
+          if (_isDisposed || !value.isPlaying || _isSeeking) return;
+          _updatePosition(pos);
+        } catch (_) {}
+      }
     });
   }
 
@@ -291,6 +252,12 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
       _playerId = kUninitializedPlayerId;
     }
     super.dispose();
+  }
+
+  /// 外部调度器（如切集时）用于在正式初始化前立即将状态置为缓冲中，避免 UI 出现状态空档
+  void markBuffering() {
+    if (_isDisposed) return;
+    value = value.copyWith(isBuffering: true, clearError: true);
   }
 
   // ========== 播放控制 ==========
@@ -337,8 +304,8 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
     await LwPlayerPlatform.instance.stop(_playerId);
   }
 
-  ///跳转到指定播放位置 [accurate] 是否开启精准 Seek（默认 `false` 极速定位关键帧；`true` 逐帧解码精确到毫秒）。
-  Future<void> seekTo(Duration position, {bool accurate = false}) async {
+  ///跳转到指定播放位置 [accurate] 是否开启精准 Seek（默认 `true` 极速定位关键帧；`true` 逐帧解码精确到毫秒）。
+  Future<void> seekTo(Duration position, {bool accurate = true}) async {
     if (_isDisposedOrNotInitialized) return;
     if (value.duration > Duration.zero && position > value.duration) {
       position = value.duration;
@@ -486,12 +453,22 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
   Future<void> setScalingMode(ScalingMode mode) async {
     value = value.copyWith(scalingMode: mode);
     if (_isDisposedOrNotInitialized) return;
+    // if (defaultTargetPlatform == TargetPlatform.android) {
+    //   if (viewType == VideoViewType.textureView) {
+    //     return;
+    //   }
+    // }
     await LwPlayerPlatform.instance.setScalingMode(_playerId, mode);
   }
 
   /// 获取当前视频画面填充缩放模式
   Future<ScalingMode> getScalingMode() async {
     if (_isDisposedOrNotInitialized) return ScalingMode.aspectFit;
+    // if (defaultTargetPlatform == TargetPlatform.android) {
+    //   if (viewType == VideoViewType.textureView) {
+    //     return value.scalingMode;
+    //   }
+    // }
     return LwPlayerPlatform.instance.getScalingMode(_playerId);
   }
 
@@ -601,20 +578,19 @@ class LwPlayerController extends ValueNotifier<LwPlayerValue> {
       onListen: () {
         if (_isDisposedOrNotInitialized) return;
         LwPlayerPlatform.instance.setAudioPcmEnabled(_playerId, true);
-        _audioPcmSub = LwPlayerPlatform.instance
-            .audioPcmEventsFor(_playerId)
-            .listen(
-              (event) {
-                if (!(_audioPcmController?.isClosed ?? true)) {
-                  _audioPcmController?.add(event);
-                }
-              },
-              onError: (Object error, StackTrace stackTrace) {
-                if (!(_audioPcmController?.isClosed ?? true)) {
-                  _audioPcmController?.addError(error, stackTrace);
-                }
-              },
-            );
+        _audioPcmSub =
+            LwPlayerPlatform.instance.audioPcmEventsFor(_playerId).listen(
+          (event) {
+            if (!(_audioPcmController?.isClosed ?? true)) {
+              _audioPcmController?.add(event);
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!(_audioPcmController?.isClosed ?? true)) {
+              _audioPcmController?.addError(error, stackTrace);
+            }
+          },
+        );
       },
       onCancel: () async {
         await _audioPcmSub?.cancel();

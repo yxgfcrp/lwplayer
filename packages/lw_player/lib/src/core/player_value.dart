@@ -2,8 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:lw_player_platform_interface/lw_player_platform_interface.dart';
 
 @immutable
-class LwPlayerValue {
-  const LwPlayerValue({
+class PlayerValue {
+  const PlayerValue({
     required this.duration,
     this.size = Size.zero,
     this.position = Duration.zero,
@@ -28,10 +28,10 @@ class LwPlayerValue {
     this.subtitleText,
   });
 
-  const LwPlayerValue.uninitialized()
+  const PlayerValue.uninitialized()
     : this(duration: Duration.zero, isInitialized: false);
 
-  const LwPlayerValue.erroneous({this.errorWhat, this.errorExtra})
+  const PlayerValue.erroneous({this.errorWhat, this.errorExtra})
     : duration = Duration.zero,
       size = Size.zero,
       position = Duration.zero,
@@ -48,7 +48,7 @@ class LwPlayerValue {
       subtitleExtraDelay = 0.0,
       audioExtraDelay = 0.0,
       playbackState = PlaybackState.unknown,
-      firstFrameRendered = false,
+      firstFrameRendered = false, 
       seekCompleted = false,
       afterSeekFirstFrame = false,
       subtitleText = null;
@@ -129,7 +129,7 @@ class LwPlayerValue {
     return ar <= 0 ? 1.0 : ar;
   }
 
-  LwPlayerValue copyWith({
+  PlayerValue copyWith({
     Duration? duration,
     Size? size,
     Duration? position,
@@ -154,7 +154,7 @@ class LwPlayerValue {
     bool? afterSeekFirstFrame,
     String? subtitleText,
   }) {
-    return LwPlayerValue(
+    return PlayerValue(
       duration: duration ?? this.duration,
       size: size ?? this.size,
       position: position ?? this.position,
@@ -183,7 +183,7 @@ class LwPlayerValue {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is LwPlayerValue &&
+      other is PlayerValue &&
           runtimeType == other.runtimeType &&
           duration == other.duration &&
           position == other.position &&

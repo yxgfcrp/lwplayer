@@ -1,11 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:fsplayer/fsplayer.dart';
-import 'package:fsplayer/src/fullscreen/fullscreen_config.dart';
+import 'package:lw_player/lw_player.dart';
 
 /// 全屏进出时的系统栏与屏幕方向切换
-///
-/// [config] 通过 provider 现取，确保 controller 原地更新 config 后，
-/// 退出恢复等操作能立即读到最新配置。
 class SystemUiDelegate {
   SystemUiDelegate(this._configProvider);
 

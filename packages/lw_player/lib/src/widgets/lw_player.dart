@@ -1,87 +1,119 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:lw_player/lw_player.dart';
+import 'package:lw_player/src/core/player_surface.dart';
 import 'package:lw_player/src/fullscreen/fullscreen_controller.dart';
-import 'package:lw_player/src/widgets/value_selector_builder.dart';
-
-extension _LwScalingModeMapper on ScalingMode {
-  BoxFit get toBoxFit => switch (this) {
-    ScalingMode.aspectFit => BoxFit.contain,
-    ScalingMode.aspectFill => BoxFit.cover,
-    ScalingMode.fill => BoxFit.fill,
-  };
-}
 
 class LwPlayer extends StatefulWidget {
   const LwPlayer(
     this.controller, {
     super.key,
-    this.config = const LwPlayerConfig(),
+    this.width,
+    this.height,
+    this.aspectRatio,
+    this.pauseOnBackground = true,
+    this.fullscreenConfig = const FullscreenConfig(),
+    this.controlsBuilder,
   });
 
-  final LwPlayerConfig config;
-  final LwPlayerController controller;
+  final PlayerController controller;
+
+  /// 播放器视图宽度（为 `null` 且未指定固定尺寸时默认撑满父容器可用宽度）。
+  final double? width;
+
+  /// 播放器视图高度（指定后使用固定高度；为 `null` 时根据 [aspectRatio] 自动计算高度）。
+  final double? height;
+
+  /// 播放器容器宽高比（如 `16 / 9`，未指定 [height] 与 [aspectRatio] 时默认回退为 `16 / 9`）。
+  final double? aspectRatio;
+
+  /// 是否在 App 退入后台时自动暂停，并在回到前台时恢复播放（默认 `true`）。
+  final bool pauseOnBackground;
+
+  /// 全屏模式配置项（控制目标屏幕方向、转场动画、全屏期间原位占位插槽等）。
+  final FullscreenConfig fullscreenConfig;
+
+  /// 自定义播放器控制 UI 构建器（通过 `scope.isFullscreen` 区分小屏与全屏布局；为 `null` 时仅渲染纯视频画面）。
+  final PlayerWidgetBuilder? controlsBuilder;
 
   @override
   State<LwPlayer> createState() => _LwPlayerState();
 }
 
 class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
-  bool _pausedByBackground = false;
-
-  LwPlayerConfig get _cfg => widget.config;
-
-  int _playerId = LwPlayerController.kUninitializedPlayerId;
-
+  int _attachedPlayerId = PlayerController.kUninitializedPlayerId;
+  bool _shouldResumeOnForeground = false;
   FullscreenController? _fullscreenController;
 
-  FullscreenController get _ensureFullscreen =>
-      _fullscreenController ??= _createFullscreenController();
+  late final _playerNotifier =
+      ValueNotifier<PlayerController>(widget.controller);
+
+  PlayerController get _player => widget.controller;
 
   bool get _isFullscreen => _fullscreenController?.isFullscreen ?? false;
 
-  bool get _isPlatformView =>
-      widget.controller.dataSource.viewType == VideoViewType.platformView;
+  bool get _isPlatformView => _player.viewType == VideoViewType.platformView;
 
-  FullscreenController _createFullscreenController() {
-    return FullscreenController(
-      context: context,
-      player: widget.controller,
-      config: _cfg.fullscreenConfig,
-      showControls: _cfg.showControls,
-      controlsConfig: _cfg.controlsConfig,
-      isPlatformView: _isPlatformView,
-      videoSurfaceBuilder: _buildVideoSurface,
-      fullscreenBuilder: _cfg.fullscreenBuilder,
-      onChanged: (_) {
-        if (mounted) setState(() {});
-      },
-    );
-  }
+  FullscreenController get _activeFullscreenController =>
+      _fullscreenController ??= _buildFullscreenController();
 
   @override
   void initState() {
     super.initState();
-    _syncPlayerId();
     WidgetsBinding.instance.addObserver(this);
-    widget.controller.addListener(_onControllerChanged);
+    _attachPlayer(_player);
+  }
+
+  @override
+  void didUpdateWidget(covariant LwPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final isPlayerSwitched = oldWidget.controller != _player;
+    if (isPlayerSwitched) {
+      _detachPlayer(oldWidget.controller);
+      _attachPlayer(_player);
+      _syncPlayerNotifierSafe(_player);
+    }
+
+    if (!widget.pauseOnBackground) {
+      _shouldResumeOnForeground = false;
+    }
+
+    _syncFullscreenState(oldWidget, isPlayerSwitched: isPlayerSwitched);
+  }
+
+  /// 避免在父组件 build 阶段同步通知全屏路由（兄弟路由）触发 setState() called during build 异常
+  void _syncPlayerNotifierSafe(PlayerController nextPlayer) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _playerNotifier.value != nextPlayer) {
+          _playerNotifier.value = nextPlayer;
+        }
+      });
+    } else {
+      _playerNotifier.value = nextPlayer;
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_cfg.pauseOnBackground) return;
+    if (!widget.pauseOnBackground) return;
 
     switch (state) {
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
-        if (widget.controller.value.isPlaying) {
-          _pausedByBackground = true;
-          widget.controller.pause();
+        if (_player.value.isPlaying) {
+          _shouldResumeOnForeground = true;
+          _player.pause();
         }
       case AppLifecycleState.resumed:
-        if (_pausedByBackground) {
-          _pausedByBackground = false;
-          if (ModalRoute.of(context)?.isCurrent ?? true) {
-            widget.controller.play();
+        if (_shouldResumeOnForeground) {
+          _shouldResumeOnForeground = false;
+          final isTopRoute =
+              _isFullscreen || (ModalRoute.of(context)?.isCurrent ?? true);
+          if (isTopRoute) {
+            _player.play();
           }
         }
       case AppLifecycleState.inactive:
@@ -91,167 +123,126 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final content = _isFullscreen
-        ? _buildFullscreenSlot(context)
-        : _buildPlayer(context);
-
-    if (_cfg.height != null) {
-      return Container(
-        color: Colors.black,
-        alignment: Alignment.center,
-        width: _cfg.width ?? double.infinity,
-        height: _cfg.height,
-        child: _cfg.aspectRatio != null
-            ? AspectRatio(aspectRatio: _cfg.aspectRatio!, child: content)
-            : content,
-      );
-    }
-
-    final ratioBox = ColoredBox(
-      color: Colors.black,
-      child: AspectRatio(
-        aspectRatio: _cfg.aspectRatio ?? (16 / 9),
-        child: content,
-      ),
-    );
-
-    return _cfg.width != null
-        ? SizedBox(width: _cfg.width, child: ratioBox)
-        : ratioBox;
-  }
-
-  @override
-  void didUpdateWidget(covariant LwPlayer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_onControllerChanged);
-      _pausedByBackground = false;
-      _syncPlayerId();
-      widget.controller.addListener(_onControllerChanged);
-
-      if (_isFullscreen) {
-        _fullscreenController?.update(player: widget.controller);
-      } else {
-        _fullscreenController?.dispose();
-        _fullscreenController = null;
-      }
-      return;
-    }
-
-    final oldCfg = oldWidget.config;
-    if (oldCfg.pauseOnBackground && !_cfg.pauseOnBackground) {
-      _pausedByBackground = false;
-    }
-
-    final configChanged = oldCfg.fullscreenConfig != _cfg.fullscreenConfig;
-    final showControlsChanged = oldCfg.showControls != _cfg.showControls;
-    final controlsCfgChanged = oldCfg.controlsConfig != _cfg.controlsConfig;
-    final builderChanged = oldCfg.fullscreenBuilder != _cfg.fullscreenBuilder;
-
-    if (!configChanged &&
-        !showControlsChanged &&
-        !controlsCfgChanged &&
-        !builderChanged) {
-      return;
-    }
-
-    _fullscreenController?.update(
-      config: configChanged ? _cfg.fullscreenConfig : null,
-      showControls: showControlsChanged ? _cfg.showControls : null,
-      controlsConfig: controlsCfgChanged ? _cfg.controlsConfig : null,
-      fullscreenBuilder: builderChanged ? _cfg.fullscreenBuilder : null,
-      clearFullscreenBuilder: builderChanged && _cfg.fullscreenBuilder == null,
-    );
-  }
-
-  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.controller.removeListener(_onControllerChanged);
+    _detachPlayer(_player);
     _fullscreenController?.dispose();
     _fullscreenController = null;
+    _playerNotifier.dispose();
     super.dispose();
   }
 
-  void _syncPlayerId() {
-    _playerId = widget.controller.playerId;
+  void _attachPlayer(PlayerController player) {
+    _attachedPlayerId = player.playerId;
+    _shouldResumeOnForeground = false;
+    player.addListener(_onPlayerChanged);
   }
 
-  void _onControllerChanged() {
-    final id = widget.controller.playerId;
-    if (id != _playerId && mounted) {
-      _pausedByBackground = false;
-      setState(_syncPlayerId);
+  void _detachPlayer(PlayerController player) {
+    player.removeListener(_onPlayerChanged);
+  }
+
+  void _onPlayerChanged() {
+    final latestId = _player.playerId;
+    if (latestId != _attachedPlayerId && mounted) {
+      setState(() {
+        _attachedPlayerId = latestId;
+        _shouldResumeOnForeground = false;
+      });
+      _fullscreenController?.notifySurfaceChanged(
+        isPlatformView: _isPlatformView,
+      );
     }
   }
 
-  Widget _buildVideoSurface() {
-    if (_playerId < 0) return const SizedBox.expand();
+  FullscreenController _buildFullscreenController() {
+    return FullscreenController(
+      context: context,
+      playerListenable: _playerNotifier,
+      config: widget.fullscreenConfig,
+      isPlatformView: _isPlatformView,
+      controlsBuilder: widget.controlsBuilder,
+      onChanged: (_) {
+        if (mounted) setState(() {});
+      },
+    );
+  }
 
-    final surface = LwPlayerPlatform.instance.buildView(_playerId);
+  void _syncFullscreenState(
+    LwPlayer oldWidget, {
+    required bool isPlayerSwitched,
+  }) {
+    final fsController = _fullscreenController;
+    if (fsController == null) return;
 
-    if (_isPlatformView) {
-      return KeyedSubtree(
-        key: ValueKey('lw_pv_${_playerId}_$_isFullscreen'),
-        child: surface,
+    if (isPlayerSwitched && !_isFullscreen) {
+      fsController.dispose();
+      _fullscreenController = null;
+      return;
+    }
+
+    final isConfigChanged =
+        oldWidget.fullscreenConfig != widget.fullscreenConfig;
+    final isBuilderChanged =
+        oldWidget.controlsBuilder != widget.controlsBuilder;
+
+    if (!isPlayerSwitched && !isConfigChanged && !isBuilderChanged) {
+      return;
+    }
+
+    fsController.update(
+      isPlatformView: isPlayerSwitched ? _isPlatformView : null,
+      config: isConfigChanged ? widget.fullscreenConfig : null,
+      controlsBuilder: isBuilderChanged ? widget.controlsBuilder : null,
+      clearControlsBuilder: isBuilderChanged && widget.controlsBuilder == null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget content = _isFullscreen
+        ? widget.fullscreenConfig.inlineSlotBuilder?.call(context) ??
+            const SizedBox.shrink()
+        : _buildInlineContent(context);
+
+    final targetAspectRatio =
+        widget.aspectRatio ?? (widget.height == null ? 16 / 9 : null);
+    if (targetAspectRatio != null) {
+      content = AspectRatio(aspectRatio: targetAspectRatio, child: content);
+    }
+
+    if (widget.height != null) {
+      return Container(
+        color: Colors.black,
+        alignment: Alignment.center,
+        width: widget.width ?? double.infinity,
+        height: widget.height,
+        child: content,
       );
     }
 
-    return ValueSelectorBuilder<LwPlayerValue, (Size, ScalingMode)>(
-      valueListenable: widget.controller,
-      selector: (v) => (v.size, v.scalingMode),
-      builder: (_, selected, child) {
-        final (size, scalingMode) = selected;
-        if (size.width <= 0 || size.height <= 0) {
-          return const SizedBox.expand();
-        }
-        return ClipRect(
-          child: SizedBox.expand(
-            child: FittedBox(
-              fit: scalingMode.toBoxFit,
-              child: SizedBox(
-                width: size.width,
-                height: size.height,
-                child: child,
-              ),
-            ),
-          ),
-        );
-      },
-      child: surface,
-    );
+    final container = ColoredBox(color: Colors.black, child: content);
+    return widget.width != null
+        ? SizedBox(width: widget.width, child: container)
+        : container;
   }
 
-  Widget _buildFullscreenSlot(BuildContext context) {
-    final slotBuilder = _cfg.fullscreenConfig.fullscreenSlot;
-    if (slotBuilder != null) return slotBuilder(context);
-    return const Center(
-      child: Text(
-        '正在全屏播放中',
-        style: TextStyle(color: Colors.white54, fontSize: 14),
-      ),
+  Widget _buildInlineContent(BuildContext context) {
+    final surface = PlayerSurface(
+      player: _player,
+      isPlatformView: _isPlatformView,
+      isFullscreen: false,
     );
-  }
 
-  Widget _buildPlayer(BuildContext context) {
-    final surface = _buildVideoSurface();
-    if (!_cfg.showControls) {
-      return surface;
+    if (widget.controlsBuilder != null) {
+      return widget.controlsBuilder!(
+        context,
+        _player,
+        surface,
+        _activeFullscreenController.scope,
+      );
     }
 
-    final scope = _ensureFullscreen.scope;
-
-    if (_cfg.builder != null) {
-      return _cfg.builder!(context, widget.controller, surface, scope);
-    }
-
-    return DefaultControls(
-      controller: widget.controller,
-      videoView: surface,
-      fullscreen: scope,
-      config: _cfg.controlsConfig,
-    );
+    return surface;
   }
 }

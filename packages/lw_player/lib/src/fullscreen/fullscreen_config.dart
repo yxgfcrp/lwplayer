@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:fsplayer/fsplayer.dart';
+import 'package:lw_player/lw_player.dart';
 
 /// 全屏模式配置项
 @immutable
@@ -11,16 +11,14 @@ class FullscreenConfig {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ],
-    this.exitOrientations = const [
-      DeviceOrientation.portraitUp,
-    ],
+    this.exitOrientations = const [DeviceOrientation.portraitUp],
+    this.exitSystemOverlays = SystemUiOverlay.values,
+    this.transitionDuration = Duration.zero,
     this.opaque = true,
     this.onFullscreenChanged,
     this.routePageBuilder,
     this.transitionsBuilder,
-    this.fullscreenSlot,
-    this.transitionDuration = Duration.zero,
-    this.exitSystemOverlays = SystemUiOverlay.values,
+    this.inlineSlotBuilder,
   });
 
   /// 根据视频实际宽高比自动判断横竖屏（尺寸无效或关闭时回退使用 [fullscreenOrientations]）
@@ -50,8 +48,8 @@ class FullscreenConfig {
   /// 自定义全屏路由转场动画（默认直接展示无渐变，避免部分平台原生视图离屏渲染闪烁）
   final RouteTransitionsBuilder? transitionsBuilder;
 
-  /// 全屏期间原小屏区域的占位构建器（默认展示"正在全屏播放中"文案）
-  final WidgetBuilder? fullscreenSlot;
+  /// 全屏期间原小屏区域的占位构建器（为 `null` 时展示空白占位）
+  final WidgetBuilder? inlineSlotBuilder;
 
   FullscreenConfig copyWith({
     bool? autoDetectOrientation,
@@ -63,13 +61,13 @@ class FullscreenConfig {
     ValueChanged<bool>? onFullscreenChanged,
     FullscreenRouteBuilder? routePageBuilder,
     RouteTransitionsBuilder? transitionsBuilder,
-    WidgetBuilder? fullscreenSlot,
+    WidgetBuilder? inlineSlotBuilder,
   }) {
     return FullscreenConfig(
       autoDetectOrientation:
-      autoDetectOrientation ?? this.autoDetectOrientation,
+          autoDetectOrientation ?? this.autoDetectOrientation,
       fullscreenOrientations:
-      fullscreenOrientations ?? this.fullscreenOrientations,
+          fullscreenOrientations ?? this.fullscreenOrientations,
       exitOrientations: exitOrientations ?? this.exitOrientations,
       exitSystemOverlays: exitSystemOverlays ?? this.exitSystemOverlays,
       transitionDuration: transitionDuration ?? this.transitionDuration,
@@ -77,7 +75,7 @@ class FullscreenConfig {
       onFullscreenChanged: onFullscreenChanged ?? this.onFullscreenChanged,
       routePageBuilder: routePageBuilder ?? this.routePageBuilder,
       transitionsBuilder: transitionsBuilder ?? this.transitionsBuilder,
-      fullscreenSlot: fullscreenSlot ?? this.fullscreenSlot,
+      inlineSlotBuilder: inlineSlotBuilder ?? this.inlineSlotBuilder,
     );
   }
 }
@@ -98,18 +96,18 @@ class FullscreenScope {
   final Future<void> Function() toggle;
 }
 
-typedef FsPlayerWidgetBuilder = Widget Function(
-    BuildContext context,
-    FsPlayerController controller,
-    Widget videoView,
-    FullscreenScope fullscreen,
-    );
+typedef PlayerWidgetBuilder = Widget Function(
+  BuildContext context,
+  PlayerController controller,
+  Widget videoView,
+  FullscreenScope scope,
+);
 
 typedef FullscreenRouteBuilder = Widget Function(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    FsPlayerController controller,
-    Widget videoView,
-    FullscreenScope fullscreen,
-    );
+  BuildContext context,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  PlayerController controller,
+  Widget videoView,
+  FullscreenScope scope,
+);

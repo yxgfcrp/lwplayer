@@ -1,33 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
 
-import 'fullscreen_controls.dart';
-import 'inline_controls.dart';
+import 'components/fullscreen_controls.dart';
+import 'components/inline_controls.dart';
 
-class EpisodePlayerDemo extends StatefulWidget {
-  const EpisodePlayerDemo({super.key});
+
+class EpisodeDemo extends StatefulWidget {
+  const EpisodeDemo({super.key});
 
   @override
-  State<EpisodePlayerDemo> createState() => _EpisodePlayerDemoState();
+  State<EpisodeDemo> createState() => _EpisodeDemoState();
 }
 
-class _EpisodePlayerDemoState extends State<EpisodePlayerDemo> {
+class _EpisodeDemoState extends State<EpisodeDemo> {
   late final PlaylistController _playlistController;
 
   @override
   void initState() {
     super.initState();
     _playlistController = PlaylistController(
+      initialIndex: 0,
+      autoPlay: true,
+      autoPlayNext: true,
+      loopMode: PlaylistLoopMode.none,
       viewType: VideoViewType.textureView,
       options: PlayerOptions.vod(),
       episodes: const [
         PlayerDataSource.network(
-          'https://github.io',
-          title: '第1集：自然奇观（测试流 A）',
+          'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8',
+          title: '第1集：西瓜播放器官方 720P 演示流',
         ),
         PlayerDataSource.network(
-          'https://github.io',
-          title: '第2集：破茧成蝶（测试流 B）',
+          'https://qiniu-web-assets.dcloud.net.cn/unidoc/zh/uni-app-video-courses.mp4',
+          title: '第2集：开发课程高清演示视频',
+        ),
+        PlayerDataSource.network(
+          'https://stream7.iqilu.com/10339/upload_transcode/202002/09/20200209105011F0zPoYzHry.mp4',
+          title: '第3集：新闻资讯高清测试流 A',
+        ),
+        PlayerDataSource.network(
+          'https://stream7.iqilu.com/10339/upload_transcode/202002/09/20200209104902N3v5Vpxuvb.mp4',
+          title: '第4集：新闻资讯高清测试流 B',
         ),
       ],
     )..initialize();
@@ -42,27 +55,25 @@ class _EpisodePlayerDemoState extends State<EpisodePlayerDemo> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('LwPlayer 双样式 & 剧集 Demo')),
+      appBar: AppBar(title: const Text('多剧集连播 Demo')),
       body: Column(
         children: [
-          // 监听剧集切换，全屏下切集时 LwPlayer 会原地无缝刷新画面
-          ValueListenableBuilder<PlaylistValue>(
+          ValueSelectorBuilder<PlaylistValue, PlayerController>(
             valueListenable: _playlistController,
-            builder: (context, playlistValue, _) {
+            selector: (v) => v.player,
+            builder: (context, currentPlayer, _) {
               return LwPlayer(
-                playlistValue.player,
+                currentPlayer,
                 controlsBuilder: (context, controller, videoView, fullscreen) {
-                  // 1. 全屏专属 UI（手势 + 锁屏 + 倍速 + 选集）
                   if (fullscreen.isFullscreen) {
-                    return FullscreenPlayerControls(
+                    return FullscreenControls(
                       controller: controller,
-                      playlistController: _playlistController,
                       videoView: videoView,
+                      playlistController: _playlistController,
                       onExitFullscreen: fullscreen.exit,
                     );
                   }
-                  // 2. 小屏专属 UI（极简播放按钮 + 进度条 + 全屏按钮）
-                  return InlinePlayerControls(
+                  return InlineControls(
                     controller: controller,
                     videoView: videoView,
                     onEnterFullscreen: fullscreen.enter,
@@ -71,23 +82,42 @@ class _EpisodePlayerDemoState extends State<EpisodePlayerDemo> {
               );
             },
           ),
-          // 页面下方的外部选集列表（与全屏内选集共享同一个 PlaylistController）
+
           Expanded(
-            child: ValueListenableBuilder<PlaylistValue>(
+            child: ValueSelectorBuilder<PlaylistValue, (int, int)>(
               valueListenable: _playlistController,
-              builder: (context, playlistValue, _) {
-                return ListView.builder(
+              selector: (v) => (v.currentIndex, v.length),
+              builder: (context, selected, _) {
+                final (currentIndex, length) = selected;
+                return ListView.separated(
                   padding: const EdgeInsets.all(16),
-                  itemCount: playlistValue.length,
+                  itemCount: length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
-                    final ep = playlistValue.episodes[index];
-                    final isCurrent = index == playlistValue.currentIndex;
+                    final ep = _playlistController.episodes[index];
+                    final isCurrent = index == currentIndex;
                     return ListTile(
-                      selected: isCurrent,
-                      leading: Icon(
-                        isCurrent ? Icons.play_circle_fill : Icons.movie_outlined,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      title: Text(ep.title ?? '第 ${index + 1} 集'),
+                      tileColor: isCurrent
+                          ? const Color(0xFFFF6699).withValues(alpha: 0.12)
+                          : Colors.grey.withValues(alpha: 0.08),
+                      leading: Icon(
+                        isCurrent
+                            ? Icons.play_circle_fill_rounded
+                            : Icons.movie_outlined,
+                        color: isCurrent ? const Color(0xFFFF6699) : null,
+                      ),
+                      title: Text(
+                        ep.title ?? '第 ${index + 1} 集',
+                        style: TextStyle(
+                          fontWeight: isCurrent
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isCurrent ? const Color(0xFFFF6699) : null,
+                        ),
+                      ),
                       onTap: () => _playlistController.playAt(index),
                     );
                   },

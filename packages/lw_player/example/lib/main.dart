@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:fsplayer/fsplayer.dart';
+import 'package:lw_player/lw_player.dart';
+
+import 'components/fullscreen_controls.dart';
+import 'components/inline_controls.dart';
+import 'episode_demo.dart';
 
 class _PcmDebugInfo {
   const _PcmDebugInfo({
@@ -28,12 +32,6 @@ const String kVideoUrl =
     'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8';
 const String kSubtitleUrl = '在线字幕url';
 const String kOnlySubtitleUrl = '在线字幕url';
-
-final List<FsOption> kDefaultOptions = [
-  FsOption.player('videotoolbox', 1),
-  FsOption.format('probesize', 102400),
-  FsOption.format('analyzeduration', 200000),
-];
 
 const String kAssContent = '''[Script Info]
 Title: FSPlayer ASS Style Test
@@ -121,28 +119,26 @@ class FsPlayerFullDemoPage extends StatefulWidget {
 }
 
 class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
-  late FsPlayerController _controller;
+  late PlayerController _controller;
 
-  FsVideoViewType _currentViewType = FsVideoViewType.textureView;
+  VideoViewType _currentViewType = VideoViewType.textureView;
   String _statusLog = '准备初始化...';
 
   String? _lastRecordPath;
-  double _speed = 1.0;
-  double _volume = 1.0;
+
   double _brightness = 1.0;
   double _saturation = 1.0;
   double _contrast = 1.0;
   double _rotX = 0, _rotY = 0, _rotZ = 0;
 
   // PCM
-  StreamSubscription<FsAudioPcmEvent>? _pcmSub;
+  StreamSubscription<AudioPcmEvent>? _pcmSub;
   bool _isPcmListening = false;
-  final ValueNotifier<_PcmDebugInfo> _pcmNotifier = ValueNotifier(
-    const _PcmDebugInfo(),
-  );
+  final _pcmNotifier = ValueNotifier(const _PcmDebugInfo());
 
-  final ValueNotifier<FsPlaybackMetrics> _metricsNotifier =
-      ValueNotifier<FsPlaybackMetrics>(const FsPlaybackMetrics());
+  final _metricsNotifier = ValueNotifier<PlaybackMetrics>(
+    const PlaybackMetrics(),
+  );
 
   @override
   void initState() {
@@ -195,12 +191,11 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     _log('已关闭 PCM 监听');
   }
 
-  FsPlayerController _makeController(FsVideoViewType type) {
-    return FsPlayerController.network(
-      Uri.parse(kVideoUrl),
-      autoPlay: true,
+  PlayerController _makeController(VideoViewType type) {
+    return PlayerController(
       viewType: type,
-      options: kDefaultOptions,
+      options: PlayerOptions.vod(),
+      PlayerDataSource.network(kVideoUrl, title: '演示视频'),
     );
   }
 
@@ -213,7 +208,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     super.dispose();
   }
 
-  Future<void> _switchView(FsVideoViewType type) async {
+  Future<void> _switchView(VideoViewType type) async {
     await _pcmSub?.cancel();
     _pcmSub = null;
     await _controller.dispose();
@@ -307,63 +302,63 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     _applyColor();
   }
 
-  // ==================== UI ====================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('FSPlayer Demo'), centerTitle: false),
       body: Column(
         children: [
-          FsPlayerView(
+          LwPlayer(
             _controller,
-            config: FsPlayerViewConfig(width: double.infinity, height: 250),
-          ),
-          ValueListenableBuilder<FsPlayerValue>(
-            valueListenable: _controller,
-            builder: (_, val, _) {
-              final t = val.subtitleText;
-              if (t == null || t.isEmpty) return const SizedBox.shrink();
-              return Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    t,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      shadows: [Shadow(blurRadius: 4, color: Colors.black)],
-                    ),
-                  ),
-                ),
+            width: double.infinity,
+            height: 250,
+            controlsBuilder: (context, controller, videoView, scope) {
+              if (scope.isFullscreen) {
+                return FullscreenControls(
+                  controller: controller,
+                  videoView: videoView,
+                  onExitFullscreen: scope.exit,
+                );
+              }
+              return InlineControls(
+                controller: controller,
+                videoView: videoView,
+                onEnterFullscreen: scope.enter,
               );
             },
           ),
           _buildStatusPanel(),
-          _buildSeekBar(),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ---------- 一、视图选择 ----------
-                  _card('一、视图选择', [
+                  // ---------- 一、剧集播放 / 视图选择 ----------
+                  _card('一、剧集播放 / 视图选择', [
+                    _smallBtn('剧集播放', () async {
+                      await _controller.pause();
+                      if (!context.mounted) return;
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const EpisodeDemo(),
+                        ),
+                      );
+                    }),
                     Row(
                       children: [
                         const SizedBox(width: 40, child: Text('视图')),
                         Expanded(
-                          child: SegmentedButton<FsVideoViewType>(
+                          child: SegmentedButton<VideoViewType>(
                             showSelectedIcon: false,
                             style: _segStyle,
                             segments: const [
                               ButtonSegment(
-                                value: FsVideoViewType.textureView,
+                                value: VideoViewType.textureView,
                                 label: Text('Texture'),
                               ),
                               ButtonSegment(
-                                value: FsVideoViewType.platformView,
+                                value: VideoViewType.platformView,
                                 label: Text('Platform'),
                               ),
                             ],
@@ -378,15 +373,15 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                   // ---------- 二、截图 / 逐帧 / 缓冲 ----------
                   _card('二、截图 / 逐帧 / 缓冲(ios textureView模式下截图只支持屏幕)', [
                     _btnRow('截图', [
-                      _smallBtn('屏幕', () => _snapshot(FsSnapshotType.screen)),
-                      _smallBtn('原始帧', () => _snapshot(FsSnapshotType.origin)),
+                      _smallBtn('屏幕', () => _snapshot(SnapshotType.screen)),
+                      _smallBtn('原始帧', () => _snapshot(SnapshotType.origin)),
                       _smallBtn(
                         '特效+字幕',
-                        () => _snapshot(FsSnapshotType.effectSubtitleOrigin),
+                        () => _snapshot(SnapshotType.effectSubtitleOrigin),
                       ),
                       _smallBtn(
                         '带色彩',
-                        () => _snapshot(FsSnapshotType.effectOrigin),
+                        () => _snapshot(SnapshotType.effectOrigin),
                       ),
                     ]),
                     const SizedBox(height: 6),
@@ -471,21 +466,19 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     _btnRow('声道', [
                       _smallBtn(
                         '立体声',
-                        () =>
-                            _controller.setAudioChannel(FsAudioChannel.stereo),
+                        () => _controller.setAudioChannel(AudioChannel.stereo),
                       ),
                       _smallBtn(
                         '左',
-                        () => _controller.setAudioChannel(FsAudioChannel.left),
+                        () => _controller.setAudioChannel(AudioChannel.left),
                       ),
                       _smallBtn(
                         '右',
-                        () => _controller.setAudioChannel(FsAudioChannel.right),
+                        () => _controller.setAudioChannel(AudioChannel.right),
                       ),
                       _smallBtn(
                         '恢复',
-                        () =>
-                            _controller.setAudioChannel(FsAudioChannel.stereo),
+                        () => _controller.setAudioChannel(AudioChannel.stereo),
                       ),
                     ]),
                     const SizedBox(height: 6),
@@ -503,23 +496,20 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     _btnRow('缩放', [
                       _smallBtn(
                         '适应',
-                        () =>
-                            _controller.setScalingMode(FsScalingMode.aspectFit),
+                        () => _controller.setScalingMode(ScalingMode.aspectFit),
                       ),
                       _smallBtn(
                         '铺满',
-                        () => _controller.setScalingMode(
-                          FsScalingMode.aspectFill,
-                        ),
+                        () =>
+                            _controller.setScalingMode(ScalingMode.aspectFill),
                       ),
                       _smallBtn(
                         '拉伸',
-                        () => _controller.setScalingMode(FsScalingMode.fill),
+                        () => _controller.setScalingMode(ScalingMode.fill),
                       ),
                       _smallBtn(
                         '恢复',
-                        () =>
-                            _controller.setScalingMode(FsScalingMode.aspectFit),
+                        () => _controller.setScalingMode(ScalingMode.aspectFit),
                       ),
                     ]),
                     const SizedBox(height: 6),
@@ -641,7 +631,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                       _smallBtn('断流重连', _httpHookReconnect),
                       _smallBtn('刷新诊断', _fetchPlaybackMetrics),
                     ]),
-                    ValueListenableBuilder<FsPlaybackMetrics>(
+                    ValueListenableBuilder<PlaybackMetrics>(
                       valueListenable: _metricsNotifier,
                       builder: (context, metrics, _) {
                         return Padding(
@@ -783,19 +773,19 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     _btnRow('等级', [
                       _smallBtn(
                         'DEBUG',
-                        () => _controller.setLogLevel(FsLogLevel.debug),
+                        () => _controller.setLogLevel(LogLevel.debug),
                       ),
                       _smallBtn(
                         'ERROR',
-                        () => _controller.setLogLevel(FsLogLevel.error),
+                        () => _controller.setLogLevel(LogLevel.error),
                       ),
                       _smallBtn(
                         'SILENT',
-                        () => _controller.setLogLevel(FsLogLevel.silent),
+                        () => _controller.setLogLevel(LogLevel.silent),
                       ),
                       _smallBtn(
                         '恢复',
-                        () => _controller.setLogLevel(FsLogLevel.debug),
+                        () => _controller.setLogLevel(LogLevel.debug),
                       ),
                     ]),
                   ]),
@@ -882,77 +872,6 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
   // ==================== 播放区 ====================
 
-  Widget _buildStatusPanel() {
-    return ValueListenableBuilder<FsPlayerValue>(
-      valueListenable: _controller,
-      builder: (_, val, __) => Container(
-        width: double.infinity,
-        color: Colors.black26,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _statusLog,
-              style: const TextStyle(color: Colors.greenAccent, fontSize: 11),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              '${val.playbackState.name} · '
-              '${val.size.width.toInt()}x${val.size.height.toInt()} · '
-              '首帧 ${val.firstFrameRendered ? "✓" : "…"}',
-              style: const TextStyle(color: Colors.white54, fontSize: 10),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSeekBar() {
-    return ValueListenableBuilder<FsPlayerValue>(
-      valueListenable: _controller,
-      builder: (_, val, _) {
-        final pos = _fmt(val.position);
-        final dur = _fmt(val.duration);
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.replay_10, size: 22),
-                onPressed: () => _seek(-10),
-                visualDensity: VisualDensity.compact,
-              ),
-              Expanded(
-                child: Text(
-                  '$pos / $dur',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.forward_10, size: 22),
-                onPressed: () => _seek(10),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ==================== 业务 ====================
-  void _seek(int sec) => _controller.seekTo(
-    _controller.value.position + Duration(seconds: sec),
-    accurate: true,
-  );
-
   Future<void> _loadLocalAss() async {
     final file = File('${Directory.systemTemp.path}/fsplayer_test.ass');
     await file.writeAsString(kAssContent, flush: true);
@@ -972,7 +891,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
   Future<void> _applySubStyle() async {
     await _controller.setSubtitleStyle(
-      const FsSubtitleConfig(
+      const SubtitleConfig(
         forceOverride: 1,
         scale: 1.3,
         primaryColour: 0xFFFFFF00,
@@ -986,7 +905,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   }
 
   Future<void> _resetSubStyle() async {
-    await _controller.setSubtitleStyle(const FsSubtitleConfig());
+    await _controller.setSubtitleStyle(const SubtitleConfig());
     _log('已恢复默认样式');
   }
 
@@ -994,12 +913,12 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     final tracks = await _controller.getTrackInfo();
     if (!mounted) return;
 
-    final selectedMap = <FsTrackType, int>{};
+    final selectedMap = <TrackType, int>{};
     for (final type in [
-      FsTrackType.video,
-      FsTrackType.audio,
-      FsTrackType.subtitle,
-      FsTrackType.timedText,
+      TrackType.video,
+      TrackType.audio,
+      TrackType.subtitle,
+      TrackType.timedText,
     ]) {
       final idx = await _controller.getSelectedTrack(type);
       if (idx >= 0) selectedMap[type] = idx;
@@ -1131,10 +1050,9 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     }
     _log('准备播放录制文件: $path');
     final oldController = _controller;
-    final newController = FsPlayerController.file(
-      File(path),
-      autoPlay: true,
-      viewType: oldController.viewType,
+    final newController = PlayerController(
+      viewType: _currentViewType,
+      PlayerDataSource.file(File(path), title: '演示视频'),
     );
     setState(() {
       _controller = newController;
@@ -1145,7 +1063,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
   Future<void> _setDemoBackgroundImage() async {
     // 用截图的方式现实
-    final snapBytes = await _controller.snapshot(type: FsSnapshotType.origin);
+    final snapBytes = await _controller.snapshot(type: SnapshotType.origin);
     if (snapBytes != null && snapBytes.isNotEmpty) {
       await _controller.setBackgroundImage(snapBytes);
       _log('已用当前视频截图设置高斯模糊背景');
@@ -1154,6 +1072,34 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     // 本地
     // final data = await rootBundle.load('assets/cover.jpg');
     // await _controller.setBackgroundImage(data.buffer.asUint8List());
+  }
+
+  Widget _buildStatusPanel() {
+    return ValueListenableBuilder<PlayerValue>(
+      valueListenable: _controller,
+      builder: (_, val, __) => Container(
+        width: double.infinity,
+        color: Colors.black26,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _statusLog,
+              style: const TextStyle(color: Colors.greenAccent, fontSize: 11),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              '${val.playbackState.name} · '
+              '${val.size.width.toInt()}x${val.size.height.toInt()} · '
+              '首帧 ${val.firstFrameRendered ? "✓" : "…"}',
+              style: const TextStyle(color: Colors.white54, fontSize: 10),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _clearBackgroundImage() async {
@@ -1186,13 +1132,13 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   }
 
   Future<void> _querySelectedTrack() async {
-    final v = await _controller.getSelectedTrack(FsTrackType.video);
-    final a = await _controller.getSelectedTrack(FsTrackType.audio);
-    final s = await _controller.getSelectedTrack(FsTrackType.timedText);
+    final v = await _controller.getSelectedTrack(TrackType.video);
+    final a = await _controller.getSelectedTrack(TrackType.audio);
+    final s = await _controller.getSelectedTrack(TrackType.timedText);
     _log('选中 → 视频:$v 音频:$a 字幕:$s');
   }
 
-  Future<void> _snapshot(FsSnapshotType type) async {
+  Future<void> _snapshot(SnapshotType type) async {
     _log('截取中 (${type.name})...');
     final bytes = await _controller.snapshot(type: type);
     if (!mounted) return;
