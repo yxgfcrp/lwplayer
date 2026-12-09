@@ -6,3 +6,19 @@ packages:
 command:
   bootstrap:
     usePubspecOverrides: true
+
+scripts:
+  # 一键清理所有包的构建产物
+  clean:
+    run: melos exec -- flutter clean
+    description: 清理所有子包的构建缓存
+
+  # 一键对接口包、Android包、iOS包执行 dry-run 发布检查
+  publish:dry:
+    run: melos exec --scope="lw_player_platform_interface" --scope="lw_player_android" --scope="lw_player_ios" -- flutter pub publish --dry-run
+    description: 对需要发布的三个子包执行发布前检查
+
+  # 一键对所有包跑代码分析
+  analyze:
+    run: melos exec -- dart analyze .
+    description: 分析所有子包代码

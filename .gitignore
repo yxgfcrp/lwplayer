@@ -32,13 +32,21 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Pubspec locks
 
 **/packages/**/pubspec.lock
+!/packages/*/example/pubspec.lock
+
 
 **/android/.gradle/
 **/android/captures/
 **/android/local.properties
+**/android/key.properties
+**/*.jks
+**/*.keystore
 **/android/**/build/
+
+
 **/ios/Pods/
 **/ios/.symlinks/
 **/ios/Flutter/Flutter.framework
@@ -47,3 +55,8 @@ migrate_working_dir/
 **/ios/Flutter/ephemeral/
 **/ios/DerivedData/
 **/ios/**/xcuserdata/
+**/ios/xcuserdata/
+**/ios/*.xcodeproj/project.xcworkspace/xcuserdata/
+**/ios/*.xcworkspace/xcuserdata/
+**/ios/.swiftpm/
+**/ios/Runner.xcodeproj/project.pbxproj.lock

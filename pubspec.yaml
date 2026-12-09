@@ -2,8 +2,15 @@ name: lw_player_workspace
 publish_to: none
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
-  flutter: ">=3.10.0"
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+workspace:
+  - packages/lw_player
+  - packages/lw_player/example
+  - packages/lw_player_platform_interface
+  - packages/lw_player_android
+  - packages/lw_player_ios
 
 dev_dependencies:
   flutter_lints: ">=3.0.0 <7.0.0"
