@@ -224,9 +224,14 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
         )
     }
 
-    override fun httpHookReconnect(playerId: Long) {
-        players[playerId]?.player?.httphookReconnect()
+    override fun switchVideoDecoder(
+        playerId: Long,
+        useHardware: Boolean
+    ): Boolean {
+        return false
+        // players[playerId]?.player?.switchVideoDecoder()
     }
+
 
     override fun getPlaybackMetrics(playerId: Long): PlatformPlaybackMetrics {
         val p = players[playerId]?.player

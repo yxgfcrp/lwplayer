@@ -1062,9 +1062,9 @@ interface LwPlayerApi {
   suspend fun setBackgroundImage(playerId: Long, imageBytes: ByteArray?)
   fun setBackgroundBlur(playerId: Long, iterations: Long, sigma: Double)
   fun setBackgroundColor(playerId: Long, color: Long)
-  fun httpHookReconnect(playerId: Long)
   fun getPlaybackMetrics(playerId: Long): PlatformPlaybackMetrics
   fun setColorPreference(playerId: Long, brightness: Double, saturation: Double, contrast: Double)
+  fun switchVideoDecoder(playerId: Long, useHardware: Boolean): Boolean
   fun loadThenActiveSubtitle(playerId: Long, path: String): Boolean
   fun addOnlyExternalSubtitle(playerId: Long, path: String): Long
   fun addOnlyExternalSubtitles(playerId: Long, paths: List<String>): Long
@@ -1657,24 +1657,6 @@ interface LwPlayerApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.httpHookReconnect$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val playerIdArg = args[0] as Long
-            val wrapped: List<Any?> = try {
-              api.httpHookReconnect(playerIdArg)
-              listOf(null)
-            } catch (exception: Throwable) {
-              LwPlayerApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.getPlaybackMetrics$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -1703,6 +1685,24 @@ interface LwPlayerApi {
             val wrapped: List<Any?> = try {
               api.setColorPreference(playerIdArg, brightnessArg, saturationArg, contrastArg)
               listOf(null)
+            } catch (exception: Throwable) {
+              LwPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.switchVideoDecoder$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val useHardwareArg = args[1] as Boolean
+            val wrapped: List<Any?> = try {
+              listOf(api.switchVideoDecoder(playerIdArg, useHardwareArg))
             } catch (exception: Throwable) {
               LwPlayerApiPigeonUtils.wrapError(exception)
             }
