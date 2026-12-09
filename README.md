@@ -23,15 +23,12 @@
 
 ## 渲染视图模式说明（Texture vs PlatformView）
 
-默认为 `VideoViewType.textureView`：
+插件默认使用 `VideoViewType.textureView`。您可以根据实际场景在创建播放器时选择不同的渲染模式，两者的平台差异与适用场景如下表所示：
 
 | 渲染模式 | 底层机制 | 适用场景与平台差异 |
 | :--- | :--- | :--- |
-| **`textureView`** | Flutter 外接纹理渲染（Android 为 `SurfaceProducer`，iOS 为 `FlutterTexture`） | 性能最佳，零原生 View 节点开销，建议 Feed 流滑动、圆角裁剪及多控件叠加场景优先使用。<br>• **画面缩放适配**：Android 与 iOS 端的画面比例适配（适应/裁剪铺满/拉伸填充）均**由 Dart 层（`FittedBox`）统一接管实现**。原因在于外接纹理若按视频原始宽高初始化，底层无法直接体现裁剪铺满效果；而若随外部 `LwPlayer` 容器宽高变化动态调用 `SurfaceProducer.setSize()`，每次尺寸更新都必须重新执行 `player.setSurface()` 换绑纹理，在多次进出全屏后极易引发原生缓冲队列卡顿、画面错乱甚至崩溃。目前暂未找到兼顾原生直出裁剪与全屏零重建开销的更优方案，故统一交由 Dart 层安全处理（**如果您有更好的底层实现思路，非常欢迎提交 PR 共建！**）。<br>• **Android 端**：完整支持字幕渲染、色彩调节与画面旋转。<br>• **iOS 端限制**：此模式下仅输出解码后的原始视频帧（`CVPixelBuffer`），**不支持**内嵌/外挂字幕渲染、色彩调节、特效截、图画面三轴旋转及带特效截图。 |
-| **`platformView`** | 原生视图嵌入（Android 为原生 `TextureView`，iOS 为原生 `UIView`） | 画面缩放直接由底层原生渲染管线接管，支持完整的视图层级动画与圆角裁剪（无 `SurfaceView` 图层穿孔问题）。<br>• **iOS 端全功能解锁（必选）**：在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，**必须使用此模式**。<br>
-
-
-
+| **`textureView`** | Flutter 外接纹理渲染（Android 为 `SurfaceProducer`，iOS 为 `FlutterTexture`） | 性能极佳，无原生 View 层级合成开销。建议在 Feed 流滑动、列表复用、多控件叠加等场景优先使用。<br><br>• **画面缩放适配**：Android 与 iOS 端的画面比例适配（适应/裁剪铺满/拉伸填充）均**由 Dart 层（`FittedBox`）统一接管实现**。原因在于外接纹理若按视频原始宽高初始化，底层无法直接体现裁剪铺满效果；而若随外部 `LwPlayer` 容器宽高变化动态调用 `SurfaceProducer.setSize()`，每次尺寸更新都必须重新执行 `player.setSurface()` 换绑纹理，在多次进出全屏后极易引发原生缓冲队列卡顿、画面错乱甚至崩溃。目前暂未找到兼顾原生直出裁剪与全屏零重建开销的更优方案，故统一交由 Dart 层安全处理（**如果您有更好的底层实现思路，非常欢迎提交 PR 共建！**）。<br><br>• **Android 端**：完整支持字幕渲染、色彩调节与画面旋转。<br><br>• **iOS 端限制**：此模式下仅输出解码后的原始视频帧（`CVPixelBuffer`），Flutter 引擎直接将其作为纹理渲染。**不支持**由 FSPlayer 原生渲染管线处理的内嵌/外挂字幕、色彩调节、画面三轴旋转及带特效的截图（仅支持原始帧截图）。 |
+| **`platformView`** | 原生视图嵌入（Android 为原生 `SurfaceView`，iOS 为原生 `UIView`） | 性能与画质最优。Android 端利用 `SurfaceView` 的独立绘图表面，支持原生 HDR 直出与硬解低功耗；iOS 端直接接管原生渲染管线。<br><br>• **Android 端**：具备**最佳的播放性能和最低功耗**。但请注意，由于 `SurfaceView` 的底层机制，它不支持 Flutter 层的圆角裁剪（`ClipRRect`）、透明度动画和图层叠加，画面可能会“穿透”显示在最上层。<br><br>• **iOS 端全功能解锁（必选）**：在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，**必须使用此模式**。支持完整的视图层级动画与圆角裁剪。 |
 
 
 ## 安装
@@ -210,4 +207,4 @@ final sub = _controller.onAudioPcm.listen((pcm) {
 
 ## 致谢
 
-* 底层内核基于 **[debugly/fsplayer](https://github.com)**，感谢原作者的开源贡献。
+* 底层内核基于 **[debugly/fsplayer](https://github.com/debugly/fsplayer)**，感谢原作者的开源贡献。
