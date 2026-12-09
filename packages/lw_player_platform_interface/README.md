@@ -1,39 +1,22 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# lw_player_platform_interface
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+`lw_player` 联合插件的通用平台接口包。
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## 简介
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+该包定义了 `lw_player` 插件的统一 API 契约，并提供了基于 `MethodChannel` 的默认实现。通过将接口与具体实现分离。
 
-## Features
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+## 如何使用接口
 
-## Getting started
+各平台需要继承 `LwPlayerPlatform` 并实现其抽象方法。
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+### 添加依赖
 
-## Usage
+在平台实现包的 `pubspec.yaml` 中添加依赖：
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+```yaml
+dependencies:
+  flutter:
+    sdk: flutter
+  lw_player_platform_interface: ^1.0.0

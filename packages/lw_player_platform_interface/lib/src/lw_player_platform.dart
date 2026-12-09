@@ -40,7 +40,6 @@ abstract class LwPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('buildView() has not been implemented.');
   }
 
-
   /// 订阅指定 [playerId] 的原生异步事件流
   Stream<VideoEvent> videoEventsFor(int playerId) {
     throw UnimplementedError('videoEventsFor() has not been implemented.');
@@ -65,10 +64,11 @@ abstract class LwPlayerPlatform extends PlatformInterface {
 
   /// 跳转到指定播放位置 [position]
   /// [accurate] 是否开启精准 Seek（默认 false，快速定位关键帧；true 为精确到毫秒）
-  Future<void> seekTo(int playerId,
-      Duration position, {
-        bool accurate = false,
-      }) {
+  Future<void> seekTo(
+    int playerId,
+    Duration position, {
+    bool accurate = false,
+  }) {
     throw UnimplementedError('seekTo() has not been implemented.');
   }
 
@@ -190,7 +190,8 @@ abstract class LwPlayerPlatform extends PlatformInterface {
   }
 
   /// 设置背景高斯模糊参数（[iterations] 迭代次数默认 3，[sigma] 模糊半径默认 30.0）
-  Future<void> setBackgroundBlur(int playerId, {
+  Future<void> setBackgroundBlur(
+    int playerId, {
     int iterations = 3,
     double sigma = 30.0,
   }) {
@@ -202,14 +203,14 @@ abstract class LwPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('setBackgroundColor() has not been implemented.');
   }
 
-  /// 立即触发底层网络重连
-  Future<void> httpHookReconnect(int playerId) {
-    throw UnimplementedError('httpHookReconnect() has not been implemented.');
-  }
-
   /// 获取实时播放指标与诊断信息
   Future<PlaybackMetrics> getPlaybackMetrics(int playerId) {
     throw UnimplementedError('getPlaybackMetrics() has not been implemented.');
+  }
+
+  /// 动态切换视频解码器（无感切换，不断播）
+  Future<bool> switchVideoDecoder(int playerId, bool useHardware) {
+    throw UnimplementedError('switchVideoDecoder() has not been implemented.');
   }
 
   /// 开始无损流拷贝录制（将当前播放的音视频流保存到本地 [path]）
@@ -223,7 +224,8 @@ abstract class LwPlayerPlatform extends PlatformInterface {
   }
 
   /// 调节视频画面色彩参数（亮度、饱和度、对比度）
-  Future<void> setColorPreference(int playerId, {
+  Future<void> setColorPreference(
+    int playerId, {
     required double brightness,
     required double saturation,
     required double contrast,

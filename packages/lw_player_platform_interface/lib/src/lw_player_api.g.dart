@@ -1463,23 +1463,6 @@ class LwPlayerApi {
     ;
   }
 
-  Future<void> httpHookReconnect(int playerId) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.httpHookReconnect$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
-  }
-
   Future<PlatformPlaybackMetrics> getPlaybackMetrics(int playerId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.getPlaybackMetrics$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1498,7 +1481,7 @@ class LwPlayerApi {
     return pigeonVar_replyValue! as PlatformPlaybackMetrics;
   }
 
-  Future<void> setColorPreference(int playerId, double brightness, double saturation, double contrast) async {
+  Future<void> setColorPreference(int playerId, {required double brightness, required double saturation, required double contrast, }) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.setColorPreference$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
@@ -1513,6 +1496,24 @@ class LwPlayerApi {
         isNullValid: true,
     )
     ;
+  }
+
+  Future<bool> switchVideoDecoder(int playerId, bool useHardware) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.lw_player_platform_interface.LwPlayerApi.switchVideoDecoder$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, useHardware]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
   }
 
   Future<bool> loadThenActiveSubtitle(int playerId, String path) async {

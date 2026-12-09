@@ -5,10 +5,10 @@ import 'package:pigeon/pigeon.dart';
   kotlinOut:
       '../lw_player_android/android/src/main/kotlin/com/nb/lw_player/LwPlayerApi.g.kt',
   kotlinOptions: KotlinOptions(package: 'com.nb.lw_player'),
-  // swiftOut: '../lw_player_ios/ios/Classes/LwPlayerApi.g.swift',
+  swiftOut:
+      '../lw_player_ios/ios/lw_player_ios/Sources/lw_player_ios/LwPlayerApi.g.swift',
+  swiftOptions: SwiftOptions(),
 ))
-
-
 enum PlatformSourceType {
   file,
   contentUri,
@@ -265,7 +265,6 @@ abstract class LwPlayerApi {
 
   void dispose(int playerId);
 
-
   void play(int playerId);
 
   void pause(int playerId);
@@ -282,7 +281,6 @@ abstract class LwPlayerApi {
 
   void setOption(int playerId, PlatformOption option);
 
-
   int getCurrentPosition(int playerId);
 
   int getDuration(int playerId);
@@ -290,7 +288,6 @@ abstract class LwPlayerApi {
   int getPlayableDuration(int playerId);
 
   void setLogLevel(int playerId, PlatformLogLevel level);
-
 
   List<PlatformTrackInfo> getTrackInfo(int playerId);
 
@@ -303,7 +300,6 @@ abstract class LwPlayerApi {
   void setAudioChannel(int playerId, PlatformAudioChannel channel);
 
   PlatformAudioChannel getAudioChannel(int playerId);
-
 
   @async
   Uint8List? snapshot(int playerId, PlatformSnapshotType type);
@@ -329,17 +325,14 @@ abstract class LwPlayerApi {
 
   void setBackgroundColor(int playerId, int color);
 
-  void httpHookReconnect(int playerId);
-
   PlatformPlaybackMetrics getPlaybackMetrics(int playerId);
 
-  void setColorPreference(
-    int playerId,
-    double brightness,
-    double saturation,
-    double contrast,
-  );
+  void setColorPreference(int playerId,
+      {required double brightness,
+      required double saturation,
+      required double contrast});
 
+  bool switchVideoDecoder(int playerId, bool useHardware);
 
   bool loadThenActiveSubtitle(int playerId, String path);
 
@@ -357,11 +350,8 @@ abstract class LwPlayerApi {
 
   double getAudioExtraDelay(int playerId);
 
-
   void setAudioPcmEnabled(int playerId, bool enabled);
 }
-
-
 
 @EventChannelApi()
 abstract class LwPlayerEventApi {

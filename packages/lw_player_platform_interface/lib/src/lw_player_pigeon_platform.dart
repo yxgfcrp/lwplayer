@@ -164,8 +164,6 @@ abstract class LwPlayerPigeonPlatform extends LwPlayerPlatform {
   @protected
   Widget buildPlatformView(int playerId);
 
-
-
   // ==================== 播放控制 ====================
 
   @override
@@ -317,8 +315,22 @@ abstract class LwPlayerPigeonPlatform extends LwPlayerPlatform {
       _api.setBackgroundColor(playerId, color.toARGB32());
 
   @override
-  Future<void> httpHookReconnect(int playerId) =>
-      _api.httpHookReconnect(playerId);
+  Future<void> setColorPreference(
+    int playerId, {
+    required double brightness,
+    required double saturation,
+    required double contrast,
+  }) =>
+      _api.setColorPreference(
+        playerId,
+        brightness: brightness,
+        saturation: saturation,
+        contrast: contrast,
+      );
+
+  @override
+  Future<bool> switchVideoDecoder(int playerId, bool useHardware) =>
+      _api.switchVideoDecoder(playerId, useHardware);
 
   @override
   Future<PlaybackMetrics> getPlaybackMetrics(int playerId) async {
