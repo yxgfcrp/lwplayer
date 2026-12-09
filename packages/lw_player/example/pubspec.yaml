@@ -16,7 +16,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
+  scroll_spy: ^2.0.1
+  visibility_detector: ^0.4.0+2
   lw_player:
     # When depending on this package from a real application you should use:
     #   lw_player: ^x.y.z

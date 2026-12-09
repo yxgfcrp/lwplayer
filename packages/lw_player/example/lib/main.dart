@@ -3,11 +3,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
+import 'package:lw_player_example/demo/feed_list_demo.dart';
+import 'package:lw_player_example/demo/multi_player_demo.dart';
 import 'package:lw_player_example/demo/panel_scale_demo.dart';
 import 'package:lw_player_example/demo/playlist_demo.dart';
 import 'package:lw_player_example/player_options.dart';
 import 'package:lw_player_example/widget/controls/fullscreen_controls.dart';
 import 'package:lw_player_example/widget/controls/inline_controls.dart';
+
 
 class _PcmDebugInfo {
   const _PcmDebugInfo({
@@ -314,17 +317,17 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
             width: double.infinity,
             height: 250,
             controlsBuilder: (context, controller, videoView, scope) {
-              final instanceId = identityHashCode(controller);
+
               if (scope.isFullscreen) {
                 return FullscreenControls(
-                  key: Key('full-$instanceId'),
+                  key: ObjectKey(controller),
                   controller: controller,
                   videoView: videoView,
                   onExitFullscreen: scope.exit,
                 );
               }
               return InlineControls(
-                key: Key('inline-$instanceId'),
+                key: ObjectKey(controller),
                 controller: controller,
                 videoView: videoView,
                 onEnterFullscreen: scope.enter,
@@ -354,6 +357,24 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const PanelScaleDemo(),
+                          ),
+                        );
+                      }),
+                      _smallBtn('多路同播', () async {
+                        await _controller.pause();
+                        if (!context.mounted) return;
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MultiPlayerDemo(),
+                          ),
+                        );
+                      }),
+                      _smallBtn('列表播放', () async {
+                        await _controller.pause();
+                        if (!context.mounted) return;
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const FeedListDemo(),
                           ),
                         );
                       }),
