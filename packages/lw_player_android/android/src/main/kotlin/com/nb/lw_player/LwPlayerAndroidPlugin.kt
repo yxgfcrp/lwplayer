@@ -9,8 +9,6 @@ import com.nb.lw_player.platformview.PlatformVideoViewFactory
 import com.nb.lw_player.texture.TextureLwPlayer
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.view.TextureRegistry
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -63,6 +61,7 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
             }
         )
     }
+
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         LwPlayerApi.setUp(binding.binaryMessenger, null)
@@ -224,6 +223,7 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
         )
     }
 
+    //TODO 待fsplayer 作者实现 先默认false
     override fun switchVideoDecoder(
         playerId: Long,
         useHardware: Boolean
@@ -288,15 +288,19 @@ class LwPlayerAndroidPlugin : FlutterPlugin, LwPlayerApi {
     override fun loadThenActiveSubtitle(playerId: Long, path: String): Boolean =
         players[playerId]?.player?.loadThenActiveSubtitle(path) ?: false
 
+
     override fun addOnlyExternalSubtitle(playerId: Long, path: String): Long =
         players[playerId]?.player?.addOnlyExternalSubtitle(path)?.toLong() ?: -1L
+
 
     override fun addOnlyExternalSubtitles(playerId: Long, paths: List<String>): Long =
         players[playerId]?.player?.addOnlyExternalSubtitles(paths.toTypedArray())?.toLong() ?: -1L
 
+
     override fun setAudioChannel(playerId: Long, channel: PlatformAudioChannel) {
         players[playerId]?.setAudioChannel(channel)
     }
+
 
     override fun getAudioChannel(playerId: Long): PlatformAudioChannel =
         players[playerId]?.getAudioChannel() ?: PlatformAudioChannel.STEREO

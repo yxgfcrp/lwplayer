@@ -17,5 +17,5 @@ lwplayer 联合插件的 Android 端原生实现包（基于 [`fsplayer`](https:
 ## 环境要求
 
 * **Android `minSdkVersion`**：`24`（Android 7.0）及以上。
-* **Flutter**：`>= 3.10.0`
-* **Dart**：`>= 3.0.0 < 4.0.0`
+* **Flutter**：`>= 3.24.0`
+* **Dart**：`>= 3.5.0 < 4.0.0`

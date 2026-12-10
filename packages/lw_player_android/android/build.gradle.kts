@@ -74,5 +74,5 @@ kotlin {
 dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.mockito:mockito-core:5.0.0")
-    implementation("io.github.debugly:fsplayer:1.1.1")
+    implementation("io.github.debugly:fsplayer:1.1.4")
 }

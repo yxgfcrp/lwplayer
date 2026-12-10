@@ -169,13 +169,14 @@ abstract class LwPlayer(
             PlatformSnapshotType.EFFECT_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_ORIGIN
             PlatformSnapshotType.EFFECT_SUBTITLE_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_SUBTITLE_ORIGIN
         }
-        val bitmap = if (isDisposed) null else player.getSnapshot(nativeType)
-        bitmap?.let { bmp ->
-            withContext(Dispatchers.IO) {
-                bmp.toByteArray()
-            }
+
+        withContext(Dispatchers.IO) {
+            if (isDisposed) return@withContext null
+            player.getSnapshot(nativeType)?.toByteArray()
         }
     }.getOrNull()
+
+
 
 
     suspend fun setBackgroundImage(imageBytes: ByteArray?) {
