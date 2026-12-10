@@ -7,11 +7,10 @@ environment:
 
 workspace:
   - packages/lw_player
-  - packages/lw_player/example
   - packages/lw_player_platform_interface
   - packages/lw_player_android
   - packages/lw_player_ios
 
 dev_dependencies:
   flutter_lints: ">=3.0.0 <7.0.0"
-  melos: ">=6.0.0 <8.0.0"
+  melos: ">=5.0.0 <8.0.0"

@@ -636,11 +636,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     return _audioPcmController!.stream;
   }
 
-  /// 断流或弱网切换（如 Wi-Fi 切 5G）时主动触发底层网络重连
-  Future<void> httpHookReconnect() async {
-    if (_isDisposedOrNotInitialized) return;
-    await LwPlayerPlatform.instance.httpHookReconnect(_playerId);
-  }
+
 
   /// 获取当前实时网络速度、音视频缓冲时长及 HDR 内容标识快照
   Future<PlaybackMetrics> getPlaybackMetrics() async {

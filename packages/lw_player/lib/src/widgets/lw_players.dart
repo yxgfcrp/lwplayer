@@ -7,7 +7,6 @@ import 'package:lw_player/lw_player.dart';
 /// 职责边界：
 /// - 只负责「列表 → 单个播放器」的适配；
 /// - 视图、全屏、生命周期、controlsBuilder 全部委托给 [LwPlayer]；
-/// - 不感知手势、不感知全屏路由细节。
 class LwPlayers extends StatefulWidget {
   const LwPlayers({
     super.key,
@@ -15,9 +14,9 @@ class LwPlayers extends StatefulWidget {
     this.width,
     this.height,
     this.aspectRatio,
+    this.controlsBuilder,
     this.pauseOnBackground = true,
     this.fullscreenConfig = const FullscreenConfig(),
-    this.controlsBuilder,
   });
 
   final PlaylistController playlistController;

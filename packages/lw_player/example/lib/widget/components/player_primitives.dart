@@ -86,10 +86,6 @@ class PlayerLoadingIndicator extends StatelessWidget {
             width: size,
             height: size,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.black54,
-              shape: BoxShape.circle,
-            ),
             child: CircularProgressIndicator(
               strokeWidth: 2.5,
               color: accentColor,

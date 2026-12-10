@@ -3,6 +3,8 @@ description: "基于 FSPlayer 的 iOS 视频播放器 Flutter 插件。"
 version: 1.0.0
 homepage: https://github.com/yxgfcrp/lwplayer/tree/main/packages/lw_player_ios
 
+resolution: workspace
+
 
 topics:
   - video

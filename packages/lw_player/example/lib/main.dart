@@ -11,7 +11,6 @@ import 'package:lw_player_example/player_options.dart';
 import 'package:lw_player_example/widget/controls/fullscreen_controls.dart';
 import 'package:lw_player_example/widget/controls/inline_controls.dart';
 
-
 class _PcmDebugInfo {
   const _PcmDebugInfo({
     this.sampleRate = 0,
@@ -256,12 +255,6 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     _log('旋转 $axis 归零');
   }
 
-  void _resetRotateAll() {
-    _rotX = _rotY = _rotZ = 0;
-    _controller.setRotateDegrees(0, 0, 0);
-    _log('旋转全部归零');
-  }
-
   void _applyColor() {
     _controller.setColorPreference(
       brightness: _brightness,
@@ -301,23 +294,16 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     _applyColor();
   }
 
-  void _resetColorAll() {
-    _brightness = _saturation = _contrast = 1.0;
-    _applyColor();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('FSPlayer Demo'), centerTitle: false),
+      appBar: AppBar(title: const Text('LwPlayer Demo'), centerTitle: false),
       body: Column(
         children: [
           LwPlayer(
             _controller,
-            width: double.infinity,
             height: 250,
             controlsBuilder: (context, controller, videoView, scope) {
-
               if (scope.isFullscreen) {
                 return FullscreenControls(
                   key: ObjectKey(controller),
@@ -330,6 +316,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                 key: ObjectKey(controller),
                 controller: controller,
                 videoView: videoView,
+                cover: Image.network('https://bpic.51yuansu.com/backgd/cover/00/41/35/5bebd6325b32b.jpg'),
                 onEnterFullscreen: scope.enter,
               );
             },
@@ -343,46 +330,57 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                 children: [
                   // ---------- 一、剧集播放 / 视图选择 ----------
                   _card('一、Player类型 / 视图选择', [
-                    _btnRow('类型', [
-                      _smallBtn('剧集播放', () async {
-                        await _controller.pause();
-                        if (!context.mounted) return;
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const PlaylistDemo(),
-                          ),
-                        );
-                      }),
-                      _smallBtn('全屏缩放', () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const PanelScaleDemo(),
-                          ),
-                        );
-                      }),
-                      _smallBtn('多路同播', () async {
-                        await _controller.pause();
-                        if (!context.mounted) return;
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const MultiPlayerDemo(),
-                          ),
-                        );
-                      }),
-                      _smallBtn('列表播放', () async {
-                        await _controller.pause();
-                        if (!context.mounted) return;
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const FeedListDemo(),
-                          ),
-                        );
-                      }),
-                    ]),
-
                     Row(
                       children: [
-                        const SizedBox(width: 40, child: Text('视图')),
+                        Expanded(
+                          child: _smallBtn('剧集播放', () async {
+                            await _controller.pause();
+                            if (!context.mounted) return;
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PlaylistDemo(),
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _smallBtn('全屏缩放', () async {
+                            await _controller.pause();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PanelScaleDemo(),
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _smallBtn('多路同播', () async {
+                            await _controller.pause();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const MultiPlayerDemo(),
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _smallBtn('列表播放', () async {
+                            await _controller.pause();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const FeedListDemo(),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
                         Expanded(
                           child: SegmentedButton<VideoViewType>(
                             showSelectedIcon: false,
@@ -462,36 +460,36 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     const SizedBox(height: 6),
 
                     _btnRow('字幕延迟', [
-                      _smallBtn('-0.1s', () async {
-                        final v = _controller.value.subtitleExtraDelay - 0.1;
+                      _smallBtn('-0.5s', () async {
+                        final v = _controller.value.subtitleExtraDelay - 0.5;
                         await _controller.setSubtitleExtraDelay(v);
                         _log('字幕延迟 ${v.toStringAsFixed(1)}s');
                       }),
-                      _smallBtn('+0.1s', () async {
-                        final v = _controller.value.subtitleExtraDelay + 0.1;
+                      _smallBtn('+0.5s', () async {
+                        final v = _controller.value.subtitleExtraDelay + 0.5;
                         await _controller.setSubtitleExtraDelay(v);
                         _log('字幕延迟 ${v.toStringAsFixed(1)}s');
                       }),
-                      _smallBtn('归零', () async {
+                      _smallBtn('默认', () async {
                         await _controller.setSubtitleExtraDelay(0.0);
-                        _log('字幕延迟归零');
+                        _log('字幕延迟恢复默认');
                       }),
                     ]),
 
                     _btnRow('音频延迟', [
-                      _smallBtn('-0.1s', () async {
-                        final v = _controller.value.audioExtraDelay - 0.1;
+                      _smallBtn('-0.5', () async {
+                        final v = _controller.value.audioExtraDelay - 0.5;
                         await _controller.setAudioExtraDelay(v);
                         _log('音频延迟 ${v.toStringAsFixed(1)}s');
                       }),
-                      _smallBtn('+0.1s', () async {
-                        final v = _controller.value.audioExtraDelay + 0.1;
+                      _smallBtn('+0.5s', () async {
+                        final v = _controller.value.audioExtraDelay + 0.5;
                         await _controller.setAudioExtraDelay(v);
                         _log('音频延迟 ${v.toStringAsFixed(1)}s');
                       }),
-                      _smallBtn('归零', () async {
+                      _smallBtn('默认', () async {
                         await _controller.setAudioExtraDelay(0.0);
-                        _log('音频延迟归零');
+                        _log('音频延迟恢复默认');
                       }),
                     ]),
                   ]),
@@ -527,86 +525,65 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                   ]),
 
                   // ---------- 五、缩放与旋转 ----------
-                  _card('五、缩放与旋转(ios只支持platformView模式)', [
-                    _btnRow('缩放', [
-                      _smallBtn(
-                        '适应',
-                        () => _controller.setScalingMode(ScalingMode.aspectFit),
-                      ),
-                      _smallBtn(
-                        '铺满',
-                        () =>
-                            _controller.setScalingMode(ScalingMode.aspectFill),
-                      ),
-                      _smallBtn(
-                        '拉伸',
-                        () => _controller.setScalingMode(ScalingMode.fill),
-                      ),
-                      _smallBtn(
-                        '恢复',
-                        () => _controller.setScalingMode(ScalingMode.aspectFit),
-                      ),
-                    ]),
-                    const SizedBox(height: 6),
-                    _btnRow('X 轴', [
-                      _smallBtn('-15°', () => _addRotate(dx: -15)),
-                      _smallBtn('+15°', () => _addRotate(dx: 15)),
-                      _smallBtn('归零', () => _resetRotate(axis: 'X')),
-                    ]),
-                    _btnRow('Y 轴', [
-                      _smallBtn('-15°', () => _addRotate(dy: -15)),
-                      _smallBtn('+15°', () => _addRotate(dy: 15)),
-                      _smallBtn('归零', () => _resetRotate(axis: 'Y')),
-                    ]),
-                    _btnRow('Z 轴', [
-                      _smallBtn('-15°', () => _addRotate(dz: -15)),
-                      _smallBtn('+15°', () => _addRotate(dz: 15)),
-                      _smallBtn('归零', () => _resetRotate(axis: 'Z')),
-                    ]),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          textStyle: const TextStyle(fontSize: 11),
+                  _card(
+                    '五、缩放与旋转(缩放由dart端实现没走fsplayer提供的能力,ios的textureView不支持旋转)',
+                    [
+                      _btnRow('缩放', [
+                        _smallBtn(
+                          '适应',
+                          () =>
+                              _controller.setScalingMode(ScalingMode.aspectFit),
                         ),
-                        onPressed: _resetRotateAll,
-                        child: const Text('全部归零'),
-                      ),
-                    ),
-                  ]),
+                        _smallBtn(
+                          '铺满',
+                          () => _controller.setScalingMode(
+                            ScalingMode.aspectFill,
+                          ),
+                        ),
+                        _smallBtn(
+                          '拉伸',
+                          () => _controller.setScalingMode(ScalingMode.fill),
+                        ),
+                      ]),
+                      const SizedBox(height: 6),
+                      _btnRow('X 轴', [
+                        _smallBtn('-15°', () => _addRotate(dx: -15)),
+                        _smallBtn('+15°', () => _addRotate(dx: 15)),
+                        _smallBtn('默认', () => _resetRotate(axis: 'X')),
+                      ]),
+                      _btnRow('Y 轴', [
+                        _smallBtn('-15°', () => _addRotate(dy: -15)),
+                        _smallBtn('+15°', () => _addRotate(dy: 15)),
+                        _smallBtn('默认', () => _resetRotate(axis: 'Y')),
+                      ]),
+                      _btnRow('Z 轴', [
+                        _smallBtn('-15°', () => _addRotate(dz: -15)),
+                        _smallBtn('+15°', () => _addRotate(dz: 15)),
+                        _smallBtn('默认', () => _resetRotate(axis: 'Z')),
+                      ]),
+                    ],
+                  ),
 
                   // ---------- 六、色彩滤镜 ----------
                   _card('六、色彩滤镜(ios只支持platformView模式)', [
                     _btnRow('亮度', [
                       _smallBtn('-0.1', () => _addColor(dBrightness: -0.1)),
                       _smallBtn('+0.1', () => _addColor(dBrightness: 0.1)),
-                      _smallBtn('恢复', () => _resetColor(which: '亮度')),
+                      _smallBtn('默认', () => _resetColor(which: '亮度')),
                     ]),
                     _btnRow('饱和度', [
                       _smallBtn('-0.1', () => _addColor(dSaturation: -0.1)),
                       _smallBtn('+0.1', () => _addColor(dSaturation: 0.1)),
-                      _smallBtn('恢复', () => _resetColor(which: '饱和度')),
+                      _smallBtn('默认', () => _resetColor(which: '饱和度')),
                     ]),
                     _btnRow('对比度', [
                       _smallBtn('-0.1', () => _addColor(dContrast: -0.1)),
                       _smallBtn('+0.1', () => _addColor(dContrast: 0.1)),
-                      _smallBtn('恢复', () => _resetColor(which: '对比度')),
+                      _smallBtn('默认', () => _resetColor(which: '对比度')),
                     ]),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          textStyle: const TextStyle(fontSize: 11),
-                        ),
-                        onPressed: _resetColorAll,
-                        child: const Text('全部恢复'),
-                      ),
-                    ),
                   ]),
                   // ---------- 七、背景填充与高斯模糊 ----------
-                  _card('七、背景填充与高斯模糊(ios只支持platformView模式)', [
+                  _card('七、背景填充与高斯模糊(platformView模式才能看出,textureview看不出)', [
                     _btnRow('模糊图', [
                       _smallBtn('设封面图', _setDemoBackgroundImage),
                       _smallBtn('清除背景', _clearBackgroundImage),
@@ -645,7 +622,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     _btnRow('录制操作', [
                       _smallBtn('开始录制', _startRecord),
                       _smallBtn('停止录制', _stopRecord),
-                      _smallBtn('播放录制文件', _playRecordedFile),
+                      _smallBtn('播放录制', _playRecordedFile),
                     ]),
                     if (_lastRecordPath != null)
                       Padding(
@@ -662,10 +639,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
                   // ---------- 九、弱网重连与实时指标 ----------
                   _card('九、弱网重连与实时指标', [
-                    _btnRow('网络控制', [
-                      _smallBtn('断流重连', _httpHookReconnect),
-                      _smallBtn('刷新诊断', _fetchPlaybackMetrics),
-                    ]),
+                    _btnRow('网络控制', [_smallBtn('刷新诊断', _fetchPlaybackMetrics)]),
                     ValueListenableBuilder<PlaybackMetrics>(
                       valueListenable: _metricsNotifier,
                       builder: (context, metrics, _) {
@@ -819,8 +793,8 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                         () => _controller.setLogLevel(LogLevel.silent),
                       ),
                       _smallBtn(
-                        '恢复',
-                        () => _controller.setLogLevel(LogLevel.debug),
+                        '默认',
+                        () => _controller.setLogLevel(LogLevel.defaultLevel),
                       ),
                     ]),
                   ]),
@@ -1155,11 +1129,6 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     _log('已设置黑边背景色: 0x${color.toARGB32().toRadixString(16).toUpperCase()}');
   }
 
-  Future<void> _httpHookReconnect() async {
-    await _controller.httpHookReconnect();
-    _log('已触发底层网络重连 (httpHookReconnect)');
-  }
-
   Future<void> _fetchPlaybackMetrics() async {
     final metrics = await _controller.getPlaybackMetrics();
     _metricsNotifier.value = metrics;
@@ -1194,11 +1163,5 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
         ],
       ),
     );
-  }
-
-  String _fmt(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$m:$s';
   }
 }

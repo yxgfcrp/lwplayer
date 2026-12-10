@@ -1,7 +1,17 @@
 name: lw_player_platform_interface
 description: "lwplayer 插件的通用平台接口。"
 version: 1.0.0
-homepage: https://github.com/yxgfcrp/fsplayer/tree/main/packages/fsplayer_platform_interface
+homepage: https://github.com/yxgfcrp/lwplayer/tree/main/packages/lw_player_platform_interface
+
+resolution: workspace
+
+
+topics:
+  - video
+  - player
+  - lw-player
+  - ijkplayer
+  - ffmpeng
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -10,12 +20,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  meta: ^1.19.0
+  meta: ^1.15.0
   plugin_platform_interface: ^2.1.8
 
 dev_dependencies:
   pigeon: ^30.0.4
-  flutter_lints: ^6.0.0
+  flutter_lints: ^5.0.0
 
 
 

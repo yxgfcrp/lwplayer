@@ -171,7 +171,7 @@ class FullscreenController {
     );
 
     return PageRouteBuilder<void>(
-      opaque: false,
+      opaque: _config.opaque,
       transitionDuration: _config.transitionDuration,
       reverseTransitionDuration: _config.transitionDuration,
       pageBuilder: (routeContext, animation, secondaryAnimation) {

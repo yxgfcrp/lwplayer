@@ -1,26 +1,33 @@
 name: lw_player
-description: "A federated Flutter player plugin."
-version: 0.0.1
+description: "基于 FSPlayer 的跨平台 Flutter 视频播放器插件。"
+version: 1.0.0
+homepage: https://github.com/yxgfcrp/lwplayer
+
+resolution: workspace
+
+topics:
+  - video
+  - player
+  - lw-player
+  - ijkplayer
+  - ffmpeg
+
+
+
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
-  flutter: ">=3.10.0"
-
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  lw_player_platform_interface:
-    path: ../lw_player_platform_interface
-  lw_player_android:
-    path: ../lw_player_android
-  lw_player_ios:
-    path: ../lw_player_ios
+  lw_player_platform_interface: ^1.0.0
+  lw_player_android: ^1.0.0
+  lw_player_ios: ^1.0.0
 
 dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^6.0.0
+  flutter_lints: ^5.0.0
 
 flutter:
   plugin:

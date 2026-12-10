@@ -3,6 +3,8 @@ description: "lwplayer 视频播放器的 Android 端原生实现插件（基于
 version: 1.0.0
 homepage: https://github.com/yxgfcrp/lwplayer/tree/main/packages/lw_player_android
 
+resolution: workspace
+
 
 topics:
   - video
@@ -21,7 +23,7 @@ dependencies:
   lw_player_platform_interface: ^1.0.0
 
 dev_dependencies:
-  flutter_lints: ^6.0.0
+  flutter_lints: ^5.0.0
 
 
 flutter:

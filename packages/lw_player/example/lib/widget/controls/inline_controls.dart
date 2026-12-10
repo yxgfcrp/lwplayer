@@ -12,12 +12,15 @@ class InlineControls extends StatefulWidget {
     required this.controller,
     required this.videoView,
     required this.onEnterFullscreen,
+    this.cover,
     this.accentColor = const Color(0xFFFF6699),
   });
 
   final PlayerController controller;
   final Widget videoView;
   final VoidCallback onEnterFullscreen;
+
+  final Widget? cover;
   final Color accentColor;
 
   @override
@@ -61,6 +64,7 @@ class _InlineControlsState extends State<InlineControls> {
         fit: StackFit.expand,
         children: [
           widget.videoView,
+          if (widget.cover != null) _buildCoverOverlay(),
           PlayerLoadingIndicator(
             controller: widget.controller,
             accentColor: widget.accentColor,
@@ -82,6 +86,19 @@ class _InlineControlsState extends State<InlineControls> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCoverOverlay() {
+    return ValueSelectorBuilder<PlayerValue, bool>(
+      valueListenable: widget.controller,
+      selector: (v) =>
+          !v.isInitialized || (!v.isPlaying && v.position == Duration.zero),
+      builder: (_, showCover, child) {
+        if (!showCover) return const SizedBox.shrink();
+        return Positioned.fill(child: child!);
+      },
+      child: widget.cover,
     );
   }
 

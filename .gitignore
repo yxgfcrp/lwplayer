@@ -60,3 +60,6 @@ migrate_working_dir/
 **/ios/*.xcworkspace/xcuserdata/
 **/ios/.swiftpm/
 **/ios/Runner.xcodeproj/project.pbxproj.lock
+
+# Local dependency overrides
+**/pubspec_overrides.yaml

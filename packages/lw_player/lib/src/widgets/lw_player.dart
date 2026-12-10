@@ -6,15 +6,15 @@ import 'package:lw_player/src/fullscreen/fullscreen_controller.dart';
 
 class LwPlayer extends StatefulWidget {
   const LwPlayer(
-      this.controller, {
-        super.key,
-        this.width,
-        this.height,
-        this.aspectRatio,
-        this.pauseOnBackground = true,
-        this.fullscreenConfig = const FullscreenConfig(),
-        this.controlsBuilder,
-      });
+    this.controller, {
+    super.key,
+    this.width,
+    this.height,
+    this.aspectRatio,
+    this.controlsBuilder,
+    this.pauseOnBackground = true,
+    this.fullscreenConfig = const FullscreenConfig(),
+  });
 
   final PlayerController controller;
 
@@ -46,7 +46,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   FullscreenController? _fullscreenController;
 
   late final _playerNotifier =
-  ValueNotifier<PlayerController>(widget.controller);
+      ValueNotifier<PlayerController>(widget.controller);
 
   PlayerController get _player => widget.controller;
 
@@ -164,9 +164,9 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   }
 
   void _syncFullscreenState(
-      LwPlayer oldWidget, {
-        required bool isPlayerSwitched,
-      }) {
+    LwPlayer oldWidget, {
+    required bool isPlayerSwitched,
+  }) {
     final fsController = _fullscreenController;
     if (fsController == null) return;
 
@@ -196,7 +196,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     Widget content = _isFullscreen
         ? widget.fullscreenConfig.inlineSlotBuilder?.call(context) ??
-        const SizedBox.shrink()
+            const SizedBox.shrink()
         : _buildInlineContent(context);
 
     final targetAspectRatio =
