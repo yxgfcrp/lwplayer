@@ -9,7 +9,7 @@ topics:
   - player
   - lw-player
   - ijkplayer
-  - ffmpeng
+  - ffmpeg
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -22,7 +22,7 @@ dependencies:
   lw_player_platform_interface: ^1.0.0
 
 dev_dependencies:
-  flutter_lints: ^6.0.0
+  flutter_lints: ^5.0.0
 
 flutter:
   plugin:
