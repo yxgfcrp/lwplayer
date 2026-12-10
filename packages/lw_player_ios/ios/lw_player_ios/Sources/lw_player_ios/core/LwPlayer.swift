@@ -90,7 +90,6 @@ class LwPlayer: NSObject {
 
     func onVideoSizeUpdated(width: Int, height: Int) {}
 
-   
     func dispose() {
         if isDisposed { return }
         isDisposed = true
@@ -260,8 +259,8 @@ class LwPlayer: NSObject {
     }
 
     // ========== 专有功能（截图 / 缩放 / 字幕 / 声道 / PCM） ==========
-
-    func takeSnapshot(type: PlatformSnapshotType) -> FlutterStandardTypedData? {
+    @MainActor
+    func takeSnapshot(type: PlatformSnapshotType) async -> FlutterStandardTypedData? {
         if isDisposed { return nil }
         guard let view = renderView else { return nil }
 
@@ -274,15 +273,19 @@ class LwPlayer: NSObject {
             nativeType = FSSnapshotTypeEffect_Subtitle_Origin
         }
 
-        let cgImageRef = view.snapshot(nativeType)
-        let uiImage = UIImage(cgImage: cgImageRef.takeUnretainedValue())
-        if let pngData = uiImage.pngData() {
+        // UI 线程（@MainActor）安全访问 UIView 获取画面，并用 takeRetainedValue() 防止内存泄漏
+        let cgImage = view.snapshot(nativeType).takeRetainedValue()
+
+        // 切换到后台工作线程执行耗时的 PNG 编码压缩，不阻塞 UI
+        return await Task.detached(priority: .userInitiated) {
+            let uiImage = UIImage(cgImage: cgImage)
+            guard let pngData = uiImage.pngData() else { return nil }
             return FlutterStandardTypedData(bytes: pngData)
-        }
-        return nil
+        }.value
     }
 
-    
+
+
     func setAudioPcmEnabled(_ enabled: Bool) {
         if isDisposed { return }
         isAudioPcmEnabled = enabled
@@ -338,8 +341,7 @@ class LwPlayer: NSObject {
             )
         }
     }
-    
-    
+
     func setScalingMode(_ mode: PlatformScalingMode) {
         guard !isDisposed else { return }
         switch mode {
@@ -348,8 +350,7 @@ class LwPlayer: NSObject {
         case .fill: player.scalingMode = .fill
         }
     }
-    
-    
+
     func getScalingMode() -> PlatformScalingMode {
         guard !isDisposed else { return .aspectFit }
         switch player.scalingMode {
@@ -358,8 +359,7 @@ class LwPlayer: NSObject {
         default: return .aspectFit
         }
     }
-    
-    
+
     func setSubtitlePreference(_ config: PlatformSubtitleConfig?) {
         guard !isDisposed else { return }
         var pref = fs_subtitle_default_preference()
@@ -387,8 +387,7 @@ class LwPlayer: NSObject {
         }
         player.subtitlePreference = pref
     }
-    
-    
+
     private static func copyString(
         _ str: String,
         to tuplePtr: UnsafeMutableRawPointer,
@@ -403,8 +402,6 @@ class LwPlayer: NSObject {
             )
         }
     }
-    
-    
 
     func setAudioChannel(_ channel: PlatformAudioChannel) {
         guard !isDisposed else { return }
@@ -414,9 +411,7 @@ class LwPlayer: NSObject {
         case .left: player.setAudioChannel(FSAudioChannelLeft)
         }
     }
-    
-    
-    
+
     func getAudioChannel() -> PlatformAudioChannel {
         guard !isDisposed else { return .stereo }
         switch player.getAudioChanne() {
@@ -425,9 +420,7 @@ class LwPlayer: NSObject {
         default: return .stereo
         }
     }
-    
-    
-    
+
     // ========== 事件监听器 ==========
     private func setupNotifications() {
         let nc = NotificationCenter.default
@@ -480,9 +473,7 @@ class LwPlayer: NSObject {
             object: player
         )
     }
-    
-    
-    
+
     @objc private func onPrepared() {
         guard !isDisposed else { return }
         let size = player.naturalSize
@@ -513,9 +504,7 @@ class LwPlayer: NSObject {
         )
         if autoPlay { player.play() }
     }
-    
-    
-    
+
     @objc private func onDidFinish(_ note: Notification) {
         guard !isDisposed else { return }
         let reason =
@@ -538,9 +527,7 @@ class LwPlayer: NSObject {
             )
         }
     }
-    
-    
-    
+
     @objc private func onLoadStateChanged() {
         guard !isDisposed else { return }
         let state = player.loadState
@@ -565,8 +552,7 @@ class LwPlayer: NSObject {
             )
         }
     }
-    
-    
+
     @objc private func onPlaybackStateChanged() {
         guard !isDisposed else { return }
         let mapped: PlatformPlaybackState
@@ -590,9 +576,7 @@ class LwPlayer: NSObject {
             )
         )
     }
-    
-    
-    
+
     @objc private func onNaturalSizeAvailable() {
         guard !isDisposed else { return }
         let size = player.naturalSize
@@ -612,8 +596,7 @@ class LwPlayer: NSObject {
             )
         }
     }
-    
-    
+
     @objc private func onSeekComplete() {
         guard !isDisposed else { return }
         queuingSink.success(
@@ -623,8 +606,7 @@ class LwPlayer: NSObject {
             )
         )
     }
-    
-    
+
     @objc private func onFirstVideoFrame() {
         guard !isDisposed else { return }
         queuingSink.success(
@@ -635,8 +617,7 @@ class LwPlayer: NSObject {
             )
         )
     }
-    
-    
+
     @objc private func onAfterSeekFirstFrame() {
         guard !isDisposed else { return }
         queuingSink.success(

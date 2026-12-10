@@ -12,7 +12,9 @@ final class TextureLwPlayer: LwPlayer, FlutterTexture,
     private let bufferLock = NSLock()
     private var _assignedTextureId: Int64 = -1
 
-    private static let sharedCIContext = CIContext(options: [.useSoftwareRenderer: false])
+    private static let sharedCIContext = CIContext(options: [
+        .useSoftwareRenderer: false
+    ])
 
     override var playerId: Int64 {
         return _assignedTextureId
@@ -42,10 +44,12 @@ final class TextureLwPlayer: LwPlayer, FlutterTexture,
         startPrepare()
     }
 
-    override func takeSnapshot(type: PlatformSnapshotType)
+    override func takeSnapshot(type: PlatformSnapshotType) async
         -> FlutterStandardTypedData?
     {
         if isDisposed { return nil }
+
+        let naturalSize = player.naturalSize
 
         bufferLock.lock()
         let pixelBuffer = latestPixelBuffer
@@ -53,19 +57,35 @@ final class TextureLwPlayer: LwPlayer, FlutterTexture,
 
         guard let buffer = pixelBuffer else { return nil }
 
-        let ciImage = CIImage(cvPixelBuffer: buffer)
-        guard
-            let cgImage = TextureLwPlayer.sharedCIContext.createCGImage(
-                ciImage,
-                from: ciImage.extent
-            )
-        else {
-            return nil
-        }
-        guard let pngData = UIImage(cgImage: cgImage).pngData() else {
-            return nil
-        }
-        return FlutterStandardTypedData(bytes: pngData)
+        return await Task.detached(priority: .userInitiated) {
+            let ciImage = CIImage(cvPixelBuffer: buffer)
+            var targetRect = ciImage.extent
+
+            if naturalSize.width > 0, naturalSize.height > 0,
+                naturalSize.width <= targetRect.width,
+                naturalSize.height <= targetRect.height
+            {
+                targetRect = CGRect(
+                    x: (targetRect.width - naturalSize.width) / 2.0,
+                    y: (targetRect.height - naturalSize.height) / 2.0,
+                    width: naturalSize.width,
+                    height: naturalSize.height
+                )
+            }
+
+            guard
+                let cgImage = TextureLwPlayer.sharedCIContext.createCGImage(
+                    ciImage,
+                    from: targetRect
+                )
+            else {
+                return nil
+            }
+            guard let pngData = UIImage(cgImage: cgImage).pngData() else {
+                return nil
+            }
+            return FlutterStandardTypedData(bytes: pngData)
+        }.value
     }
 
     func videoRenderingWillDisplay(

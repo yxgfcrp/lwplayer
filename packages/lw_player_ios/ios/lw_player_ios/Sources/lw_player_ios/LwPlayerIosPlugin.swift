@@ -158,13 +158,13 @@ public final class LwPlayerIosPlugin: NSObject, FlutterPlugin, LwPlayerApi {
     }
 
     // ========== 专有功能 ==========
-
     @MainActor
     func snapshot(playerId: Int64, type: PlatformSnapshotType) async throws
         -> FlutterStandardTypedData?
     {
-        return players[playerId]?.takeSnapshot(type: type)
+        return await players[playerId]?.takeSnapshot(type: type)
     }
+
 
     func stepToNextFrame(playerId: Int64) throws {
         players[playerId]?.player.stepToNextFrame()
