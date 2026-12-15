@@ -111,17 +111,12 @@ class _FeedListDemoState extends State<FeedListDemo> {
     final requestId = ++_requestId;
 
     final nextController = PlayerController(
-      PlayerDataSource.network(_items[index].$2, title: _items[index].$1),
+      dataSource: PlayerDataSource.network(_items[index].$2, title: _items[index].$1),
       options: PlayerOptions.vod(),
       autoPlay: true,
     );
 
-    try {
-      await nextController.initialize();
-    } catch (_) {
-      await nextController.dispose();
-      return;
-    }
+
 
     if (!mounted || requestId != _requestId) {
       await nextController.dispose();

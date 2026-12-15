@@ -18,6 +18,8 @@ class PlayerOptions {
         'enable-accurate-seek',
         accurateSeek ? 1 : 0,
       ),
+
+
       Option(OptionCategory.player, 'max-buffer-size', maxBufferSizeBytes),
       const Option(OptionCategory.player, 'framedrop', 1),
     ];

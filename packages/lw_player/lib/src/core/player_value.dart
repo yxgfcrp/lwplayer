@@ -4,7 +4,7 @@ import 'package:lw_player_platform_interface/lw_player_platform_interface.dart';
 @immutable
 class PlayerValue {
   const PlayerValue({
-    required this.duration,
+    this.duration = Duration.zero,
     this.size = Size.zero,
     this.position = Duration.zero,
     this.isInitialized = false,
@@ -28,7 +28,6 @@ class PlayerValue {
     this.subtitleText,
   });
 
-  const PlayerValue.uninitialized() : this(duration: Duration.zero);
 
   /// 视频总时长（直播流或未初始化完成时通常为 [Duration.zero]）
   final Duration duration;

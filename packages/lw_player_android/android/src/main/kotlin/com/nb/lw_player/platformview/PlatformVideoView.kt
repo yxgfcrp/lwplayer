@@ -1,6 +1,7 @@
 package com.nb.lw_player.platformview
 
 import android.content.Context
+import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView

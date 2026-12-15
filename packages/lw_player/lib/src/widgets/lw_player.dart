@@ -4,6 +4,15 @@ import 'package:lw_player/lw_player.dart';
 import 'package:lw_player/src/core/player_surface.dart';
 import 'package:lw_player/src/fullscreen/fullscreen_controller.dart';
 
+/// 单个视频播放器组件：负责承载 [PlayerController] 的视频画面渲染、
+/// 全屏路由切换、自定义控制栏构建以及前后台生命周期自动管理。
+///
+/// 职责边界：
+/// - 视图比例：优先使用指定的 [height]，否则按 [aspectRatio]（默认 `16 / 9`）自适应计算高度；
+/// - 全屏管理：内置全屏状态维护与路由转场，切集更换 [controller] 时可保持全屏不退出；
+/// - 生命周期：默认在 App 退入后台时自动暂停并在返回前台时恢复（可通过 [pauseOnBackground] 关闭）；
+/// - **注意**：本组件不负责 [controller] 的生命周期，调用方需在外部自行调用 `dispose`；
+///   如需多剧集自动连播，请使用 [LwPlayers]。
 class LwPlayer extends StatefulWidget {
   const LwPlayer(
     this.controller, {
@@ -45,6 +54,8 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   bool _shouldResumeOnForeground = false;
   FullscreenController? _fullscreenController;
 
+  VoidCallback? _detachCurrentListener;
+
   late final _playerNotifier =
       ValueNotifier<PlayerController>(widget.controller);
 
@@ -68,7 +79,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
 
     final isPlayerSwitched = oldWidget.controller != _player;
     if (isPlayerSwitched) {
-      _detachPlayer(oldWidget.controller);
+      _detachPlayer();
       _attachPlayer(_player);
       _syncPlayerNotifierSafe(_player);
     }
@@ -85,7 +96,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _playerNotifier.value != nextPlayer) {
+        if (mounted && !identical(_playerNotifier.value, nextPlayer)) {
           _playerNotifier.value = nextPlayer;
         }
       });
@@ -96,7 +107,7 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!widget.pauseOnBackground) return;
+    if (!widget.pauseOnBackground || !mounted) return;
 
     switch (state) {
       case AppLifecycleState.paused:
@@ -123,25 +134,34 @@ class _LwPlayerState extends State<LwPlayer> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _detachPlayer(_player);
+    _detachPlayer();
     _fullscreenController?.dispose();
     _fullscreenController = null;
     _playerNotifier.dispose();
     super.dispose();
   }
 
+  /// 挂载 [player] 的 listener，并记录解绑闭包。
   void _attachPlayer(PlayerController player) {
     _attachedPlayerId = player.playerId;
     _shouldResumeOnForeground = false;
-    player.addListener(_onPlayerChanged);
+
+    void onChanged() => _handlePlayerChanged(player);
+    player.addListener(onChanged);
+    _detachCurrentListener = () => player.removeListener(onChanged);
   }
 
-  void _detachPlayer(PlayerController player) {
-    player.removeListener(_onPlayerChanged);
+  /// 解绑当前挂载的 listener（幂等，重复调用安全）。
+  void _detachPlayer() {
+    _detachCurrentListener?.call();
+    _detachCurrentListener = null;
   }
 
-  void _onPlayerChanged() {
-    final latestId = _player.playerId;
+  /// 只处理当前挂载实例的通知，忽略旧实例的迟到回调。
+  void _handlePlayerChanged(PlayerController source) {
+    if (!identical(source, _player)) return;
+
+    final latestId = source.playerId;
     if (latestId != _attachedPlayerId && mounted) {
       setState(() {
         _attachedPlayerId = latestId;

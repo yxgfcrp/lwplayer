@@ -52,30 +52,27 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "1.0.0"
+    version: "1.0.1"
   lw_player_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: lw_player_android
-      sha256: "66e201f348f73fc370854772312ff2c6d1f6fdb70dc5b77e8bf4175a5f2e769f"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "../../lw_player_android"
+      relative: true
+    source: path
     version: "1.0.0"
   lw_player_ios:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: lw_player_ios
-      sha256: "696a454196bee29bab782c98a102fda1bdb36b82ea18873c1b2f6f0c6ce8276a"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "../../lw_player_ios"
+      relative: true
+    source: path
     version: "1.0.0"
   lw_player_platform_interface:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: lw_player_platform_interface
-      sha256: e7547b0d1af843cc998853996b6f913a1a31393a441fab5dcd848ed9b16ef914
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "../../lw_player_platform_interface"
+      relative: true
+    source: path
     version: "1.0.0"
   material_color_utilities:
     dependency: transitive

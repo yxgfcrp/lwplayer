@@ -100,7 +100,6 @@ class _VideoWithPanelScaleState extends State<VideoWithPanelScale> {
               ),
             ),
 
-
             AnimatedContainer(
               duration: _animDuration,
               curve: _animCurve,
@@ -136,17 +135,11 @@ class PanelScaleDemo extends StatefulWidget {
 class _PanelScaleDemoState extends State<PanelScaleDemo> {
   late final PlayerController _controller = PlayerController(
     options: PlayerOptions.vod(),
-    PlayerDataSource.network(
+    dataSource: PlayerDataSource.network(
       'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8',
       title: '演示视频',
     ),
   );
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.initialize();
-  }
 
   @override
   void dispose() {

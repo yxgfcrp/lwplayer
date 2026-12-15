@@ -11,6 +11,8 @@ import 'package:lw_player_example/player_options.dart';
 import 'package:lw_player_example/widget/controls/fullscreen_controls.dart';
 import 'package:lw_player_example/widget/controls/inline_controls.dart';
 
+import 'demo/feed_video_demo.dart';
+
 class _PcmDebugInfo {
   const _PcmDebugInfo({
     this.sampleRate = 0,
@@ -147,10 +149,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   void initState() {
     super.initState();
     _controller = _makeController(_currentViewType);
-    _controller
-        .initialize()
-        .then((_) => _log('初始化成功'))
-        .catchError((e) => _log('初始化失败: $e'));
+    //  _controller.open(PlayerDataSource.network(kVideoUrl, title: '演示视频'));
   }
 
   // ==================== PCM ====================
@@ -198,7 +197,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     return PlayerController(
       viewType: type,
       options: PlayerOptions.vod(),
-      PlayerDataSource.network(kVideoUrl, title: '演示视频'),
+      dataSource: PlayerDataSource.network(kVideoUrl, title: '演示视频'),
     );
   }
 
@@ -212,16 +211,27 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   }
 
   Future<void> _switchView(VideoViewType type) async {
+    if (_currentViewType == type) return;
+
     await _pcmSub?.cancel();
     _pcmSub = null;
-    await _controller.dispose();
-    final c = _makeController(type);
-    _currentViewType = type;
-    _controller = c;
-    await c.initialize();
+
+    final oldController = _controller;
+    final newController = _makeController(type);
+
+    setState(() {
+      _currentViewType = type;
+      _controller = newController;
+      _statusLog = '正在切换视图: ${type.name}...';
+    });
+
+    await oldController.dispose();
+    await newController.ready;
+
     _log('视图切换: ${type.name}');
     if (_isPcmListening) _startPcmListen();
   }
+
 
   void _log(String msg) {
     if (!mounted) return;
@@ -316,7 +326,9 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                 key: ObjectKey(controller),
                 controller: controller,
                 videoView: videoView,
-                cover: Image.network('https://bpic.51yuansu.com/backgd/cover/00/41/35/5bebd6325b32b.jpg'),
+                cover: Image.network(
+                  'https://bpic.51yuansu.com/backgd/cover/00/41/35/5bebd6325b32b.jpg',
+                ),
                 onEnterFullscreen: scope.enter,
               );
             },
@@ -339,6 +351,18 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const PlaylistDemo(),
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _smallBtn('Feed流', () async {
+                            await _controller.pause();
+                            if (!context.mounted) return;
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const FeedVideoPage(),
                               ),
                             );
                           }),
@@ -1061,13 +1085,12 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     final oldController = _controller;
     final newController = PlayerController(
       viewType: _currentViewType,
-      PlayerDataSource.file(File(path), title: '演示视频'),
+      dataSource: PlayerDataSource.file(File(path), title: '演示视频'),
     );
     setState(() {
       _controller = newController;
     });
     await oldController.dispose();
-    await newController.initialize();
   }
 
   Future<void> _setDemoBackgroundImage() async {

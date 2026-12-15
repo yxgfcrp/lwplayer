@@ -6,17 +6,18 @@
 
 ## 平台支持
 
-| Android | iOS | macOS |
-| :---: | :---: | :---: |
-| ✅ 1.0.0 已支持（API 24+） | ✅ 1.0.0 已支持（iOS 13+） | 🚧 适配中 |
+|       Android        | iOS | macOS |
+|:--------------------:| :---: | :---: |
+| ✅ 已支持（API 24+） | ✅ 已支持（iOS 13+） | 🚧 适配中 |
 
 ## 核心特性
 
 * **强劲解码内核**：基于 `debugly/fsplayer`（FFmpeg 8），全面支持 4K、HDR、AV1、AVS3 编码及带透明通道（Alpha）的视频播放。
 * **多端硬件加速**：Android 支持 Vulkan / OpenGL ES 3（原生适配 16 KB 内存页）；Apple 平台采用 Metal 零拷贝渲染，兼顾高画质与低功耗。
 * **双模式渲染引擎**：支持 `VideoViewType.textureView`（外接纹理）与 `VideoViewType.platformView`（原生视图）灵活切换。
+* **灵活的数据加载模型**：单集与多剧集均支持构造即自动初始化（`autoInitialize`），也支持先创建控制器、待网络请求返回播放地址后再调用 `open()` 延迟绑定。
 * **全屏无缝旋转与切集**：内置 `FullscreenConfig` 与 `FullscreenScope`，支持根据视频宽高比自动切换横竖屏，全屏模式下切换剧集不退出全屏路由。
-* **多剧集连播调度**：内置独立的 `PlaylistController`，自动继承上一集的倍速、音量与画面比例，支持列表循环、单集循环与自动连播。
+* **多剧集连播调度**：内置独立的 `PlaylistController`，支持静态列表、免费/VIP 混合按集异步取链及动态列表更新，自动继承上一集的倍速、音量与画面比例。
 * **全能字幕与音轨**：支持内嵌及外挂字幕（ASS/SRT/WebVTT/PGS）、动态样式调节、多音轨/字幕轨切换，以及音画与字幕的毫秒级延迟微调。
 * **多协议与流媒体**：无缝支持 HTTP(S)、HLS、RTSP、RTMP、本地文件、`ContentUri`、SMB 局域网及蓝光 ISO/BDMV。
 * **画面控制与音频流**：提供缩放模式、三轴空间旋转、色彩滤镜调节、逐帧步进、多类型截图、无损快录，以及按需订阅的实时原始 PCM 音频采样流。
@@ -30,19 +31,18 @@
 | **`textureView`** | Flutter 外接纹理渲染（Android 为 `SurfaceProducer`，iOS 为 `FlutterTexture`） | 性能极佳，无原生 View 层级合成开销。建议在 Feed 流滑动、列表复用、多控件叠加等场景优先使用。<br><br>• **画面缩放适配**：Android 与 iOS 端的画面比例适配（适应/裁剪铺满/拉伸填充）均**由 Dart 层（`FittedBox`）统一接管实现**。原因在于外接纹理若按视频原始宽高初始化，底层无法直接体现裁剪铺满效果；而若随外部 `LwPlayer` 容器宽高变化动态调用 `SurfaceProducer.setSize()`，每次尺寸更新都必须重新执行 `player.setSurface()` 换绑纹理，在多次进出全屏后极易引发原生缓冲队列卡顿、画面错乱甚至崩溃。目前暂未找到兼顾原生直出裁剪与全屏零重建开销的更优方案，故统一交由 Dart 层安全处理（**如果您有更好的底层实现思路，非常欢迎提交 PR 共建！**）。<br><br>• **Android 端**：完整支持字幕渲染、色彩调节与画面旋转。<br><br>• **iOS 端限制**：此模式下仅输出解码后的原始视频帧（`CVPixelBuffer`），Flutter 引擎直接将其作为纹理渲染。**不支持**由 FSPlayer 原生渲染管线处理的内嵌/外挂字幕、色彩调节、画面三轴旋转及带特效的截图（仅支持原始帧截图）。 |
 | **`platformView`** | 原生视图嵌入（Android 为原生 `SurfaceView`，iOS 为原生 `UIView`） | 性能与画质最优。Android 端利用 `SurfaceView` 的独立绘图表面，支持原生 HDR 直出与硬解低功耗；iOS 端直接接管原生渲染管线。<br><br>• **Android 端**：具备**最佳的播放性能和最低功耗**。但请注意，由于 `SurfaceView` 的底层机制，它不支持 Flutter 层的圆角裁剪（`ClipRRect`）、透明度动画和图层叠加，画面可能会“穿透”显示在最上层。<br><br>• **iOS 端全功能解锁（必选）**：在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，**必须使用此模式**。支持完整的视图层级动画与圆角裁剪。 |
 
-
 ## 安装
 
 ```yaml
 dependencies:
-  lw_player: ^1.0.0
+  lw_player: ^1.0.1
 ```
 
 ## 📦 包体积说明与按需裁剪
 
 为保证开箱即用的全格式播放体验，插件默认集成了包含完整 FFmpeg 编解码器的原生依赖，因此会增加一定的安装包体积。
 
-如果您的业务场景仅需支持特定音视频格式，或对 App 安装包体积有严格限制，可前往 **[debugly/fsplayer](https://github.com)** 参考官方编译文档，按需裁剪编解码器并编译生成精简版原生产物，随后通过本地引入替换默认依赖：
+如果您的业务场景仅需支持特定音视频格式，或对 App 安装包体积有严格限制，可前往 **[debugly/fsplayer](https://github.com/debugly/fsplayer)** 参考官方编译文档，按需裁剪编解码器并编译生成精简版原生产物，随后通过本地引入替换默认依赖：
 
 * **Android 端**：将自定义编译的 `.aar` 放入宿主项目或插件的 `android/libs/` 目录，并在 `build.gradle` 中替换为本地 AAR 依赖。
 * **iOS 端**：将自定义编译的 `FSPlayer.xcframework` 放入 `ios/Frameworks/` 目录，在 `.podspec` 中切换为本地 Framework 引用。
@@ -52,6 +52,8 @@ dependencies:
 ## 快速上手
 
 ### 1. 基础单视频播放
+
+支持**已知地址直接初始化**（默认 `autoInitialize: true` 自动开播），也支持**先创建控制器、待接口返回播放地址后再 `open()`**：
 
 ```dart
 import 'package:flutter/material.dart';
@@ -65,20 +67,18 @@ class VideoDemoPage extends StatefulWidget {
 }
 
 class _VideoDemoPageState extends State<VideoDemoPage> {
-  late final PlayerController _controller;
+  // 方式 A：已知直链，构造即自动初始化与播放
+  late final _controller = PlayerController(
+    dataSource: PlayerDataSource.network(
+      'https://example.com',
+      title: '演示视频',
+    ),
+    autoPlay: true,
+  );
 
-  @override
-  void initState() {
-    super.initState();
-    // 支持 PlayerDataSource.network() / .file() / .contentUri()
-    _controller = PlayerController(
-      PlayerDataSource.network(
-        'https://example.com',
-        title: '演示视频',
-      ),
-      autoPlay: true,
-    )..initialize();
-  }
+  // 方式 B：需要先请求网络接口获取播放地址时，可先创建空控制器：
+  // final _controller = PlayerController();
+  // 拿到地址后再调用：await _controller.open(PlayerDataSource.network(url));
 
   @override
   void dispose() {
@@ -93,10 +93,10 @@ class _VideoDemoPageState extends State<VideoDemoPage> {
       body: LwPlayer(
         _controller,
         controlsBuilder: (context, controller, videoView, scope) {
-           if (scope.isFullscreen) {
+          if (scope.isFullscreen) {
             return FullscreenControls();
-           }
-           return InlineControls();
+          }
+          return InlineControls();
         },
       ),
     );
@@ -106,20 +106,29 @@ class _VideoDemoPageState extends State<VideoDemoPage> {
 
 ### 2. 多剧集列表与自动连播
 
-使用 `PlaylistController` 管理多集播放，切集时自动继承上一集的倍速、音量和缩放模式，且全屏状态下切集不会退出全屏：
+使用 `PlaylistController` 与 `LwPlayers` 管理多集播放，支持**全量静态列表**、**免费/VIP 混合按集异步取链**，以及**先空构造、拿到接口列表后再调用 `open()`**：
 
 ```dart
+// 1. 静态直链与异步鉴权混合列表（构造即自动开播首集）
 final _playlistController = PlaylistController(
-  episodes: const [
-    PlayerDataSource.network('https://example.com', title: '第1集：老王的初始态'),
-    PlayerDataSource.network('https://example.com', title: '第2集：老王的中期态'),
-    PlayerDataSource.network('https://example.com', title: '第3集：老王的最终态'),
+  episodes: [
+    EpisodeSource.network('https://example.com', title: '第1集：免费试看'),
+    EpisodeSource.network('https://example.com', title: '第2集：免费试看'),
+    // 只有切到第 3 集时才会触发异步请求获取真实播放地址
+    EpisodeSource.async(
+      () async => PlayerDataSource.network(await api.getVipUrl(3)),
+      title: '第3集：VIP 专享',
+    ),
   ],
   initialIndex: 0,
   autoPlay: true,
   autoPlayNext: true, // 单集播完自动连播下一集
   loopMode: PlaylistLoopMode.all,
-)..initialize();
+);
+
+// 2. 若连剧集列表也需要先请求网络接口，可先无参空构造，拿到列表后调 open()：
+// final _playlistController = PlaylistController();
+// await _playlistController.open(episodes, initialIndex: 0);
 
 // 绑定播放列表渲染视图（记得在 dispose 时调用 _playlistController.dispose()）
 LwPlayers(

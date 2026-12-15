@@ -7,6 +7,7 @@ import 'package:lw_player/lw_player.dart';
 /// 职责边界：
 /// - 只负责「列表 → 单个播放器」的适配；
 /// - 视图、全屏、生命周期、controlsBuilder 全部委托给 [LwPlayer]；
+/// - **注意**：本组件不负责 [playlistController] 的生命周期，调用方需在外部自行调用 `dispose`。
 class LwPlayers extends StatefulWidget {
   const LwPlayers({
     super.key,
@@ -59,7 +60,7 @@ class _LwPlayersState extends State<LwPlayers> {
     if (oldWidget.playlistController != widget.playlistController) {
       oldWidget.playlistController.removeListener(_onPlaylistChanged);
       widget.playlistController.addListener(_onPlaylistChanged);
-      _syncPlayer();
+      _player = widget.playlistController.value.player;
     }
   }
 
@@ -69,11 +70,9 @@ class _LwPlayersState extends State<LwPlayers> {
     super.dispose();
   }
 
-  void _onPlaylistChanged() => _syncPlayer();
-
   /// 只在 player 实例真正变化时触发更新，避免 playlist 其他字段
-  /// （hasNext、length、episodes 等）变化导致 LwPlayer 无效重建。
-  void _syncPlayer() {
+  /// （hasNext、isLoading、currentIndex 等）变化导致 LwPlayer 无效重建。
+  void _onPlaylistChanged() {
     final next = widget.playlistController.value.player;
     if (identical(next, _player)) return;
     setState(() => _player = next);
