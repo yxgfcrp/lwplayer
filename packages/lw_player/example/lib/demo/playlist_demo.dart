@@ -4,14 +4,13 @@ import 'package:lw_player_example/player_options.dart';
 import 'package:lw_player_example/widget/controls/fullscreen_controls.dart';
 import 'package:lw_player_example/widget/controls/inline_controls.dart';
 
-
-
 class PlaylistDemo extends StatefulWidget {
   const PlaylistDemo({super.key});
 
   @override
   State<PlaylistDemo> createState() => _PlaylistDemoState();
 }
+
 
 class _PlaylistDemoState extends State<PlaylistDemo> {
   late final PlaylistController _playlistController;
@@ -20,31 +19,46 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
   void initState() {
     super.initState();
     _playlistController = PlaylistController(
-      initialIndex: 0,
-      autoPlay: true,
       autoPlayNext: true,
       loopMode: PlaylistLoopMode.single,
-      viewType: VideoViewType.textureView,
       options: PlayerOptions.vod(),
-      episodes: const [
-        PlayerDataSource.network(
+      episodes: [
+        EpisodeSource.network(
           'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8',
           title: '第1集：西瓜播放器官方 720P 演示流',
         ),
-        PlayerDataSource.network(
+        EpisodeSource.network(
           'https://qiniu-web-assets.dcloud.net.cn/unidoc/zh/uni-app-video-courses.mp4',
           title: '第2集：开发课程高清演示视频',
         ),
-        PlayerDataSource.network(
+        EpisodeSource.network(
           'https://stream7.iqilu.com/10339/upload_transcode/202002/09/20200209105011F0zPoYzHry.mp4',
           title: '第3集：新闻资讯高清测试流 A',
         ),
-        PlayerDataSource.network(
+        EpisodeSource.network(
           'https://stream7.iqilu.com/10339/upload_transcode/202002/09/20200209104902N3v5Vpxuvb.mp4',
           title: '第4集：新闻资讯高清测试流 B',
         ),
+        // 切集时才请求接口获取带签名的真实播放地址
+        // EpisodeSource.async(
+        //       () async {
+        //     final url = await _fetchPlayUrlFromApi(epId: 2);
+        //     return PlayerDataSource.network(
+        //       url,
+        //       httpHeaders: {'Referer': 'https://example.com'},
+        //     );
+        //   },
+        //   title: '第 2 集：暗流涌动', // 提前传入标题，选集列表无需等解析即可展示
+        //   extra: {'isVip': true},
+        // ),
+        //
+        //本地文件
+        // EpisodeSource.file(
+        //   File('/storage/emulated/0/Download/ep3.mp4'),
+        //   title: '第 3 集（已缓存）',
+        // ),
       ],
-    )..initialize();
+    );
   }
 
   @override
@@ -52,13 +66,13 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
     _playlistController.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('多剧集连播 Demo')),
       body: CustomScrollView(
         slivers: [
-          // 1. 播放器视图
           SliverToBoxAdapter(
             child: LwPlayers(
               playlistController: _playlistController,
@@ -82,7 +96,6 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
             ),
           ),
 
-          // 2. 剧集列表
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: ValueSelectorBuilder<PlaylistValue, (int, int)>(
@@ -130,4 +143,3 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
     );
   }
 }
-

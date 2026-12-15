@@ -4,24 +4,29 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:lw_player/lw_player.dart';
 
-/// `player` 视频播放器核心控制器
+/// [PlayerController] 视频播放器核心控制器
 ///
-/// 负责管理播放器生命周期、播放控制、音视频轨道切换、外挂字幕、画面特效及实时 PCM 音频流。
+/// 负责管理单个播放器实例的生命周期、播放控制、音视频轨道切换、外挂字幕、画面特效及实时 PCM 音频流。
 ///
-/// ---
+/// ### 基础生命周期
+/// - **同步源**：构造时传 [dataSource] 内部自动初始化，
+/// - **异步源**：先 `PlayerController()` 建空实例，拿到 URL 后
+///   `await controller.open(source)`，内部自动完成绑定 + 初始化；
+/// - 页面销毁时**必须**手动调用 [dispose] 释放原生播放器资源（若正在录制，请先调用 [stopFastRecord]）。
 ///
 /// ### 渲染视图模式（[viewType]）选型提示
 ///
-/// #### 1. [VideoViewType.textureView] — 外接纹理渲染
+/// #### 1. [VideoViewType.textureView] 默认 — 外接纹理渲染
 ///
 /// > Android 为 `SurfaceProducer`，iOS 为 `FlutterTexture`。
 ///
-/// 性能最佳，零原生 View 节点开销，建议 **Feed 流滑动、圆角裁剪及多控件叠加** 场景优先使用。
+/// 性能最佳，零原生 View 节点开销，完美支持 Flutter 视图层级动画与圆角裁剪，
+/// 建议 **Feed 流滑动、圆角裁剪及多控件叠加** 场景优先使用。
 ///
 /// - **画面缩放适配**
 ///   Android 与 iOS 端的画面比例适配（适应 / 裁剪铺满 / 拉伸填充）均**由 Dart 层（`FittedBox`）统一接管实现**。
 ///
-///   原因在于：外接纹理若按视频原始宽高初始化，底层无法直接体现裁剪铺满效果；而若随外部 `LwPlayer`
+///   原因在于：外接纹理若按视频原始宽高初始化，底层无法直接体现裁剪铺满效果；而若随外部 [LwPlayer]
 ///   容器宽高变化动态调用 `SurfaceProducer.setSize()`，每次尺寸更新都必须重新执行 `player.setSurface()`
 ///   换绑纹理，在多次进出全屏后极易引发原生缓冲队列卡顿、画面错乱甚至崩溃。
 ///
@@ -29,7 +34,7 @@ import 'package:lw_player/lw_player.dart';
 ///   （**如果您有更好的底层实现思路，非常欢迎提交 PR 共建！**）。
 ///
 /// - **Android 端**
-///   完整支持字幕渲染、色彩调节与画面旋转。
+///   完整支持字幕渲染、特效截图、色彩调节与画面旋转。
 ///
 /// - **iOS 端限制**
 ///   此模式下仅输出解码后的原始视频帧（`CVPixelBuffer`），**不支持**以下能力：
@@ -40,40 +45,49 @@ import 'package:lw_player/lw_player.dart';
 ///
 /// #### 2. [VideoViewType.platformView] — 原生视图嵌入
 ///
-/// > Android 为原生 `TextureView`，iOS 为原生 `UIView`。
+/// > Android 为原生 `SurfaceView`，iOS 为原生 `UIView`（`UiKitView`）。
 ///
-/// 画面缩放直接由底层原生渲染管线接管，支持完整的视图层级动画与圆角裁剪（无 `SurfaceView` 图层穿孔问题）。
+/// 画面渲染直接由底层原生渲染管线接管，独立硬件合成层渲染效率高。
 ///
 /// - **iOS 端全功能解锁（必选）**
 ///   在 iOS 平台上使用 **字幕、色彩滤镜、画面旋转或特效截图** 时，**必须使用此模式**。
-///
 class PlayerController extends ValueNotifier<PlayerValue> {
-  PlayerController(
-    this.dataSource, {
+  PlayerController({
+    PlayerDataSource? dataSource,
     this.autoPlay = true,
     this.viewType = VideoViewType.textureView,
     this.options = const [],
-  }) : super(const PlayerValue.uninitialized());
+  })  : _dataSource = dataSource,
+        super(const PlayerValue()) {
+    if (dataSource != null) {
+      _initialize().catchError((_) {});
+    }
+  }
 
   final bool autoPlay;
   final List<Option> options;
   final VideoViewType viewType;
-  final PlayerDataSource dataSource;
+
+  PlayerDataSource? _dataSource;
+
+  PlayerDataSource? get dataSource => _dataSource;
 
   static const int kUninitializedPlayerId = -1;
+
   int _playerId = kUninitializedPlayerId;
 
   int get playerId => _playerId;
 
   Timer? _timer;
-
-  bool _isSeeking = false;
-
+  int _pendingSeeks = 0;
+  Timer? _seekTimeoutTimer;
+  Duration _anchorPosition = Duration.zero;
+  final Stopwatch _stopwatch = Stopwatch();
   bool _isRecording = false;
 
   bool get isRecording => _isRecording;
-
   bool _isDisposed = false;
+  bool _isDisposing = false;
   Completer<void>? _creatingCompleter;
   Completer<void>? _initializingCompleter;
 
@@ -81,45 +95,134 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   StreamController<AudioPcmEvent>? _audioPcmController;
   StreamSubscription<VideoEvent>? _eventSubscription;
 
-  // ========== 初始化 ==========
+  // ========== 数据源与初始化 ==========
 
-  /// 初始化原生播放器实例并异步准备播放
-  Future<void> initialize() async {
+  /// 绑定播放源并**自动触发初始化**，返回初始化完成的 future。
+  ///
+  /// 约束：
+  /// - 已销毁（[dispose] 后）抛 [StateError]；
+  /// - 初始化进行中抛 [StateError]；
+  /// - 已完成初始化（`value.isInitialized == true`）抛 [StateError]，
+  ///   已初始化的播放器如需换源请重建实例。
+  ///
+  /// 若初始化失败，会清空内部 completer，允许再次调用 [open] 换源重试。
+  Future<void> open(PlayerDataSource source) {
+    if (_isDisposed || _isDisposing) {
+      throw StateError('PlayerController 已销毁，无法设置 dataSource');
+    }
+    if (_initializingCompleter != null) {
+      throw StateError('PlayerController 正在初始化，无法替换 dataSource');
+    }
+    if (value.isInitialized) {
+      throw StateError(
+        '已初始化的 PlayerController 不支持替换 dataSource，请重建实例',
+      );
+    }
+    _dataSource = source;
+    return _initialize();
+  }
+
+  /// 等待当前初始化完成。
+  ///
+  /// - 构造传了 [dataSource] / 调用过 [open]：正在初始化或已初始化，返回对应的 future；
+  /// - 从未绑定源：返回以 [StateError] 失败的 future。
+  Future<void> get ready {
+    final completer = _initializingCompleter;
+    if (completer != null) return completer.future;
+    if (value.isInitialized) return Future.value();
+    return Future.error(
+      StateError('PlayerController 尚未绑定 dataSource，请先调用 open'),
+    );
+  }
+
+  /// 初始化原生播放器实例并异步准备播放。
+  ///
+  /// - 未绑定 [dataSource] 时抛 [StateError]。
+  Future<void> _initialize() async {
+    if (_isDisposed || _isDisposing) return;
     if (_initializingCompleter != null) {
       return _initializingCompleter!.future;
     }
 
-    _creatingCompleter = Completer<void>();
-    _initializingCompleter = Completer<void>();
+    final source = _dataSource;
+    if (source == null) {
+      throw StateError('PlayerController.initialize() 前必须先设置 dataSource');
+    }
 
-    final source = DataSource(
-      uri: dataSource.uri,
-      sourceType: dataSource.sourceType,
-      httpHeaders: dataSource.httpHeaders,
+    // 先清理上一次可能残留的原生实例与事件订阅（若初始化失败后重试）。
+    // 此阶段尚未建立 completer，异常直接抛给调用方即可。
+    try {
+      await _eventSubscription?.cancel();
+    } catch (_) {}
+    _eventSubscription = null;
+    if (_playerId != kUninitializedPlayerId) {
+      final oldId = _playerId;
+      _playerId = kUninitializedPlayerId;
+      try {
+        await LwPlayerPlatform.instance.dispose(oldId);
+      } catch (_) {}
+    }
+
+    if (_isDisposed || _isDisposing) return;
+
+    final creating = Completer<void>();
+    final initializing = Completer<void>();
+    _creatingCompleter = creating;
+    _initializingCompleter = initializing;
+
+    void resetCompletersOnFailure() {
+      if (identical(_creatingCompleter, creating)) _creatingCompleter = null;
+      if (identical(_initializingCompleter, initializing)) {
+        _initializingCompleter = null;
+      }
+    }
+
+    final ds = DataSource(
+      uri: source.uri,
+      sourceType: source.sourceType,
+      httpHeaders: source.httpHeaders,
     );
 
     final creationOptions = CreationOptions(
-      dataSource: source,
+      dataSource: ds,
       options: options,
       autoPlay: autoPlay,
       viewType: viewType,
     );
 
+    final int createdId;
     try {
-      _playerId = (await LwPlayerPlatform.instance.create(creationOptions)) ??
+      createdId = (await LwPlayerPlatform.instance.create(creationOptions)) ??
           kUninitializedPlayerId;
     } catch (e, st) {
-      _creatingCompleter!.completeError(e, st);
-      _initializingCompleter!.completeError(e, st);
+      resetCompletersOnFailure();
+      if (!creating.isCompleted) creating.complete();
+      if (!initializing.isCompleted) initializing.completeError(e, st);
       rethrow;
     }
 
-    _creatingCompleter!.complete();
+    if (!creating.isCompleted) creating.complete();
+
+    if (_isDisposed || _isDisposing) {
+      resetCompletersOnFailure();
+      if (createdId != kUninitializedPlayerId) {
+        unawaited(LwPlayerPlatform.instance.dispose(createdId));
+      }
+      if (!initializing.isCompleted) {
+        initializing.completeError(
+          StateError('PlayerController 在初始化完成前已被销毁。'),
+        );
+      }
+      return;
+    }
+
+    _playerId = createdId;
 
     if (_playerId == kUninitializedPlayerId) {
+      resetCompletersOnFailure();
       const err = PlayerException(what: -1, extra: -1);
-      _initializingCompleter!.completeError(err);
-      return _initializingCompleter!.future;
+      if (!initializing.isCompleted) initializing.completeError(err);
+      return initializing.future;
     }
 
     notifyListeners();
@@ -135,9 +238,11 @@ class PlayerController extends ValueNotifier<PlayerValue> {
               ? Size(event.width!.toDouble(), event.height!.toDouble())
               : Size.zero;
 
+          _syncAnchor(Duration.zero, shouldRun: autoPlay);
           value = value.copyWith(
             duration: duration,
             size: size,
+            position: Duration.zero,
             isInitialized: true,
             isPlaying: autoPlay,
             isBuffering: false,
@@ -147,16 +252,31 @@ class PlayerController extends ValueNotifier<PlayerValue> {
             seekCompleted: false,
             afterSeekFirstFrame: false,
           );
-          if (!_initializingCompleter!.isCompleted) {
-            _initializingCompleter!.complete();
+          if (!initializing.isCompleted) {
+            initializing.complete();
+          }
+          if (value.isLooping) {
+            unawaited(LwPlayerPlatform.instance.setLooping(_playerId, true));
+          }
+          if (value.volume != 1.0) {
+            unawaited(
+                LwPlayerPlatform.instance.setVolume(_playerId, value.volume));
+          }
+          if (value.playbackSpeed != 1.0) {
+            unawaited(LwPlayerPlatform.instance
+                .setPlaybackSpeed(_playerId, value.playbackSpeed));
+          }
+          if (value.scalingMode != ScalingMode.aspectFit) {
+            unawaited(LwPlayerPlatform.instance
+                .setScalingMode(_playerId, value.scalingMode));
           }
           if (autoPlay) {
             _startPositionTimer();
           }
 
         case VideoEventType.completed:
-          _timer?.cancel();
-          _timer = null;
+          _stopPositionClock();
+          _anchorPosition = value.duration;
           value = value.copyWith(
             isPlaying: false,
             isCompleted: true,
@@ -164,11 +284,14 @@ class PlayerController extends ValueNotifier<PlayerValue> {
           );
 
         case VideoEventType.bufferingStart:
-          value = value.copyWith(isBuffering: true);
+          _freezeAnchor();
+          value = value.copyWith(isBuffering: true, position: _anchorPosition);
 
         case VideoEventType.bufferingEnd:
           value = value.copyWith(isBuffering: false);
-
+          if (_pendingSeeks == 0) {
+            _calibrateFromNative();
+          }
         case VideoEventType.videoSizeChanged:
           if (event.width != null && event.height != null) {
             value = value.copyWith(
@@ -183,11 +306,16 @@ class PlayerController extends ValueNotifier<PlayerValue> {
 
         case VideoEventType.videoRenderingStart:
           value = value.copyWith(firstFrameRendered: true, isBuffering: false);
-
+          if (_pendingSeeks == 0) {
+            _calibrateFromNative();
+          }
         case VideoEventType.seekComplete:
-          _isSeeking = false;
-          value = value.copyWith(seekCompleted: true);
-
+          if (_pendingSeeks > 0) _pendingSeeks--;
+          if (_pendingSeeks == 0) {
+            _seekTimeoutTimer?.cancel();
+            value = value.copyWith(seekCompleted: true);
+            _calibrateFromNative();
+          }
         case VideoEventType.afterSeekFirstFrame:
           value = value.copyWith(afterSeekFirstFrame: true);
 
@@ -195,21 +323,21 @@ class PlayerController extends ValueNotifier<PlayerValue> {
           value = value.copyWith(subtitleText: event.text);
 
         case VideoEventType.error:
-          _isSeeking = false;
-          _timer?.cancel();
-          _timer = null;
+          _pendingSeeks = 0;
+          _seekTimeoutTimer?.cancel();
+          _stopPositionClock();
           value = value.copyWith(
             errorWhat: event.what,
             errorExtra: event.extra,
             isBuffering: false,
             isPlaying: false,
           );
-          if (!_initializingCompleter!.isCompleted) {
-            _initializingCompleter!.completeError(
+          if (!initializing.isCompleted) {
+            resetCompletersOnFailure();
+            initializing.completeError(
               PlayerException(what: event.what, extra: event.extra),
             );
           }
-
         case VideoEventType.unknown:
           break;
       }
@@ -217,16 +345,18 @@ class PlayerController extends ValueNotifier<PlayerValue> {
 
     void errorListener(Object obj) {
       if (_isDisposed) return;
-      _timer?.cancel();
-      _timer = null;
+      _pendingSeeks = 0;
+      _seekTimeoutTimer?.cancel();
+      _stopPositionClock();
       value = value.copyWith(
         errorWhat: obj is PlayerException ? obj.what : null,
         errorExtra: obj is PlayerException ? obj.extra : null,
         isBuffering: false,
         isPlaying: false,
       );
-      if (!_initializingCompleter!.isCompleted) {
-        _initializingCompleter!.completeError(obj);
+      if (!initializing.isCompleted) {
+        resetCompletersOnFailure();
+        initializing.completeError(obj);
       }
     }
 
@@ -234,29 +364,82 @@ class PlayerController extends ValueNotifier<PlayerValue> {
         .videoEventsFor(_playerId)
         .listen(eventListener, onError: errorListener);
 
-    return _initializingCompleter!.future;
+    return initializing.future;
+  }
+
+  /// 仅在状态节点（Seek完成/缓冲结束/首帧）向原生校准一次基准时间
+  Future<void> _calibrateFromNative() async {
+    if (_isDisposedOrNotInitialized || _pendingSeeks > 0) return;
+    try {
+      final pos = await LwPlayerPlatform.instance.getPosition(_playerId);
+      if (_isDisposed || _pendingSeeks > 0) return;
+      final canAdvance = value.isPlaying && !value.isBuffering;
+      _syncAnchor(pos, shouldRun: canAdvance);
+      _updatePosition(_anchorPosition);
+      if (canAdvance) _startPositionTimer();
+    } catch (_) {}
+  }
+
+  void _syncAnchor(Duration pos, {required bool shouldRun}) {
+    _anchorPosition = _clampPosition(pos);
+    _stopwatch.reset();
+    if (shouldRun) {
+      _stopwatch.start();
+    } else {
+      _stopwatch.stop();
+    }
+  }
+
+  void _freezeAnchor() {
+    _anchorPosition = _calculateCurrentPosition();
+    _stopwatch.stop();
+    _stopwatch.reset();
+  }
+
+  Duration _calculateCurrentPosition() {
+    if (!_stopwatch.isRunning) return _anchorPosition;
+    final elapsedMs =
+        (_stopwatch.elapsedMilliseconds * value.playbackSpeed).round();
+    return _clampPosition(_anchorPosition + Duration(milliseconds: elapsedMs));
+  }
+
+  Duration _clampPosition(Duration pos) {
+    if (pos < Duration.zero) return Duration.zero;
+    if (value.duration > Duration.zero && pos > value.duration) {
+      return value.duration;
+    }
+    return pos;
   }
 
   void _startPositionTimer() {
+    if (!_stopwatch.isRunning && value.isPlaying && !value.isBuffering) {
+      _stopwatch.start();
+    }
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
+    _timer = Timer.periodic(const Duration(milliseconds: 200), (timer) {
       if (_isDisposed || !value.isPlaying) {
-        timer.cancel();
+        _stopPositionClock();
         return;
       }
-      if (!_isSeeking) {
-        try {
-          final pos = await LwPlayerPlatform.instance.getPosition(_playerId);
-          if (_isDisposed || !value.isPlaying || _isSeeking) return;
-          _updatePosition(pos);
-        } catch (_) {}
+      if (value.isBuffering || _pendingSeeks > 0) return;
+      final current = _calculateCurrentPosition();
+      if (current != value.position) {
+        _updatePosition(current);
       }
     });
   }
 
+  void _stopPositionClock() {
+    _freezeAnchor();
+    _timer?.cancel();
+    _timer = null;
+  }
+
   @override
   Future<void> dispose() async {
-    if (_isDisposed) return;
+    if (_isDisposed || _isDisposing) return;
+    _isDisposing = true;
+
     final creating = _creatingCompleter;
     if (creating != null && !creating.isCompleted) {
       try {
@@ -273,8 +456,8 @@ class PlayerController extends ValueNotifier<PlayerValue> {
       );
     }
 
-    _timer?.cancel();
-    _timer = null;
+    _stopPositionClock();
+    _seekTimeoutTimer?.cancel();
     await _audioPcmSub?.cancel();
     _audioPcmSub = null;
     await _audioPcmController?.close();
@@ -288,11 +471,6 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     super.dispose();
   }
 
-  void markBuffering() {
-    if (_isDisposed) return;
-    value = value.copyWith(isBuffering: true, clearError: true);
-  }
-
   // ========== 播放控制 ==========
 
   /// 开始或恢复播放
@@ -303,6 +481,10 @@ class PlayerController extends ValueNotifier<PlayerValue> {
       await seekTo(Duration.zero);
     }
     if (value.isPlaying) return;
+    _syncAnchor(
+      value.position,
+      shouldRun: !value.isBuffering && _pendingSeeks == 0,
+    );
     value = value.copyWith(isPlaying: true, isCompleted: false);
     await LwPlayerPlatform.instance.play(_playerId);
     _startPositionTimer();
@@ -312,9 +494,8 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   Future<void> pause() async {
     if (_isDisposedOrNotInitialized) return;
     if (!value.isPlaying) return;
-    _timer?.cancel();
-    _timer = null;
-    value = value.copyWith(isPlaying: false);
+    _stopPositionClock();
+    value = value.copyWith(isPlaying: false, position: _anchorPosition);
     await LwPlayerPlatform.instance.pause(_playerId);
   }
 
@@ -331,31 +512,37 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   /// 停止播放并断开底层拉流与解码（保留播放器实例与渲染纹理）
   Future<void> stop() async {
     if (_isDisposedOrNotInitialized) return;
-    _timer?.cancel();
-    _timer = null;
-    value = value.copyWith(isPlaying: false);
+    _stopPositionClock();
+    _anchorPosition = Duration.zero;
+    value = value.copyWith(isPlaying: false, position: Duration.zero);
     await LwPlayerPlatform.instance.stop(_playerId);
   }
 
-  ///跳转到指定播放位置 [accurate] 是否开启精准 Seek（默认 `true` 极速定位关键帧；`true` 逐帧解码精确到毫秒）。
+  /// 跳转到指定播放位置（[accurate] 为 true 时逐帧解码精确到毫秒，为 false 时极速定位到最近关键帧）。
   Future<void> seekTo(Duration position, {bool accurate = true}) async {
     if (_isDisposedOrNotInitialized) return;
-    if (value.duration > Duration.zero && position > value.duration) {
-      position = value.duration;
-    } else if (position < Duration.zero) {
-      position = Duration.zero;
-    }
-    _isSeeking = true;
+    final target = _clampPosition(position);
+    _pendingSeeks++;
+    _syncAnchor(target, shouldRun: value.isPlaying && !value.isBuffering);
     value = value.copyWith(seekCompleted: false, afterSeekFirstFrame: false);
-    _updatePosition(position);
+    _updatePosition(target);
+    _seekTimeoutTimer?.cancel();
+    _seekTimeoutTimer = Timer(const Duration(seconds: 3), () {
+      if (!_isDisposed && _pendingSeeks > 0) {
+        _pendingSeeks = 0;
+        _calibrateFromNative();
+      }
+    });
+
     try {
       await LwPlayerPlatform.instance.seekTo(
         _playerId,
-        position,
+        target,
         accurate: accurate,
       );
     } catch (_) {
-      _isSeeking = false;
+      if (_pendingSeeks > 0) _pendingSeeks--;
+      if (_pendingSeeks == 0) _seekTimeoutTimer?.cancel();
       rethrow;
     }
   }
@@ -378,6 +565,11 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   /// 设置播放倍速（必须大于 0）
   Future<void> setPlaybackSpeed(double speed) async {
     if (speed <= 0) throw ArgumentError.value(speed, 'speed', '倍速必须大于 0');
+    final current = _calculateCurrentPosition();
+    _syncAnchor(
+      current,
+      shouldRun: value.isPlaying && !value.isBuffering && _pendingSeeks == 0,
+    );
     value = value.copyWith(playbackSpeed: speed);
     if (_isDisposedOrNotInitialized) return;
     await LwPlayerPlatform.instance.setPlaybackSpeed(_playerId, speed);
@@ -486,22 +678,12 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   Future<void> setScalingMode(ScalingMode mode) async {
     value = value.copyWith(scalingMode: mode);
     if (_isDisposedOrNotInitialized) return;
-    // if (defaultTargetPlatform == TargetPlatform.android) {
-    //   if (viewType == VideoViewType.textureView) {
-    //     return;
-    //   }
-    // }
     await LwPlayerPlatform.instance.setScalingMode(_playerId, mode);
   }
 
   /// 获取当前视频画面填充缩放模式
   Future<ScalingMode> getScalingMode() async {
     if (_isDisposedOrNotInitialized) return ScalingMode.aspectFit;
-    // if (defaultTargetPlatform == TargetPlatform.android) {
-    //   if (viewType == VideoViewType.textureView) {
-    //     return value.scalingMode;
-    //   }
-    // }
     return LwPlayerPlatform.instance.getScalingMode(_playerId);
   }
 
@@ -635,8 +817,6 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     );
     return _audioPcmController!.stream;
   }
-
-
 
   /// 获取当前实时网络速度、音视频缓冲时长及 HDR 内容标识快照
   Future<PlaybackMetrics> getPlaybackMetrics() async {

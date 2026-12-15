@@ -142,10 +142,14 @@ class FullscreenController {
   }
 
   Future<void> exit() async {
-    if (_isDisposed || !_isFullscreen || !context.mounted) return;
-    final navigator = Navigator.of(context, rootNavigator: true);
-    if (navigator.canPop()) {
-      navigator.pop();
+    if (_isDisposed || !_isFullscreen) return;
+    final route = _fullscreenRoute;
+    if (route != null && route.isActive) {
+      if (route.isCurrent) {
+        route.navigator?.pop();
+      } else {
+        route.navigator?.removeRoute(route);
+      }
     }
   }
 

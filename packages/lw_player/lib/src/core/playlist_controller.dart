@@ -1,12 +1,23 @@
 import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:lw_player/lw_player.dart';
 
-/// 多剧集连播调度控制器
+/// [PlaylistController] 多剧集连播调度控制器（配合 [LwPlayers] 使用）
+///
+/// 负责管理剧集列表状态、上下集切换、播完自动连播、列表循环模式，以及切集时自动继承
+/// 上一集的播放倍速、音量与画面缩放模式（全屏状态下切集不会退出全屏）。
+///
+/// ### 基础生命周期与 3 种常见用法
+/// - **场景 1（全量直链）**：构造时传入 [episodes]（`EpisodeSource.network` 等），
+///   构造自动初始化首集并播放，无需手动调用任何初始化方法；
+/// - **场景 2（免费 + VIP 混合列表）**：静态集与 [EpisodeSource.async] 混排，
+///   仅当切到异步集时才执行对应的鉴权/取链请求；
+/// - **场景 3（纯网络动态列表）**：先无参创建 `PlaylistController()` 占位渲染，
+///   待接口返回剧集列表后调用 [open] 灌入并开播；
+/// - 页面销毁时**必须**手动调用 [dispose]（内部会自动释放当前活跃的 [PlayerController]）。
 class PlaylistController extends ValueNotifier<PlaylistValue> {
   PlaylistController({
-    required List<PlayerDataSource> episodes,
+    List<EpisodeSource> episodes = const [],
     int initialIndex = 0,
     this.autoPlay = true,
     bool autoPlayNext = true,
@@ -14,41 +25,55 @@ class PlaylistController extends ValueNotifier<PlaylistValue> {
     this.inheritPlaybackSettings = true,
     this.viewType = VideoViewType.textureView,
     this.options = const [],
-  })  : assert(episodes.isNotEmpty, '剧集列表不能为空'),
-        super(
+  }) : super(
           PlaylistValue(
             episodes: List.unmodifiable(episodes),
-            currentIndex: initialIndex.clamp(0, episodes.length - 1),
+            currentIndex: episodes.isEmpty
+                ? 0
+                : initialIndex.clamp(0, episodes.length - 1),
             player: PlayerController(
-              episodes[initialIndex.clamp(0, episodes.length - 1)],
+              dataSource: episodes.isEmpty
+                  ? null
+                  : episodes[initialIndex.clamp(0, episodes.length - 1)]
+                      .dataSource,
               autoPlay: autoPlay,
               viewType: viewType,
               options: options,
             ),
+            isLoading: episodes.isNotEmpty &&
+                episodes[initialIndex.clamp(0, episodes.length - 1)].isAsync,
             loopMode: loopMode,
             autoPlayNext: autoPlayNext,
           ),
         ) {
-    _attachPlayer(value.player, attach: true);
+    _bindCompletionListener(value.player);
+    if (episodes.isNotEmpty) {
+      _initialize().catchError((_) {});
+    }
   }
 
+  /// 初始化及切集后是否自动播放
   final bool autoPlay;
+
+  /// 切集时是否继承上一集的倍速、音量与画面缩放模式
   final bool inheritPlaybackSettings;
+
+  /// 底层渲染视图模式
   final VideoViewType viewType;
+
+  /// 底层播放内核配置项
   final List<Option> options;
 
   bool _isDisposed = false;
-  bool _isInitializingFirst = false;
-  int _switchGeneration = 0;
-  bool _lastCompletedState = false;
-  Future<void> _disposeChain = Future.value();
-
+  bool _isInitialized = false;
+  int _generation = 0;
+  VoidCallback? _detachCurrentListener;
 
   double _lastSpeed = 1.0;
   double _lastVolume = 1.0;
   ScalingMode _lastScaling = ScalingMode.aspectFit;
 
-  List<PlayerDataSource> get episodes => value.episodes;
+  List<EpisodeSource> get episodes => value.episodes;
 
   int get currentIndex => value.currentIndex;
 
@@ -58,40 +83,53 @@ class PlaylistController extends ValueNotifier<PlaylistValue> {
 
   bool get hasPrevious => value.hasPrevious;
 
-  PlayerController _createPlayer(PlayerDataSource source) => PlayerController(
-        source,
-        autoPlay: autoPlay,
-        viewType: viewType,
-        options: options,
-      );
+  /// 内部私有首集初始化（由构造函数自动触发）
+  Future<void> _initialize() async {
+    if (_isDisposed || _isInitialized || episodes.isEmpty) return;
+    _isInitialized = true;
 
-  /// 串行销毁旧实例，确保所有历史硬件解码器释放完毕后再执行后续逻辑
-  Future<void> _enqueueDispose(PlayerController target) {
-    _disposeChain = _disposeChain.then((_) async {
-      try {
-        await target.dispose();
-      } catch (_) {}
-    });
-    return _disposeChain;
-  }
+    final first = episodes[currentIndex];
+    if (!first.isAsync) {
+      final Object? initError = await _initAndSync(player, gen: _generation);
+      if (!_isDisposed && initError != null) {
+        value = value.copyWith(error: initError);
+      }
+      return;
+    }
 
-  /// 初始化首集播放
-  Future<void> initialize() async {
-    if (_isDisposed || _isInitializingFirst) return;
-    _isInitializingFirst = true;
-    value.player.markBuffering();
-    await _initAndSyncPlayer(value.player, generation: _switchGeneration);
+    // 首集为异步源：直接复用构造函数创建的空壳 player 绑定数据源，避免多余创建/销毁
+    await _loadEpisode(
+      episodes,
+      currentIndex,
+      updateEpisodes: false,
+      reuseEmptyPlayer: true,
+    );
   }
 
   /// 切换到指定索引 [index] 的剧集
   Future<void> playAt(int index) async {
     if (_isDisposed || index < 0 || index >= episodes.length) return;
-    if (index == currentIndex) {
+    if (index == currentIndex &&
+        !value.isLoading &&
+        value.error == null &&
+        player.value.isInitialized) {
       await player.seekTo(Duration.zero);
       await player.play();
       return;
     }
-    await _switchToEpisode(episodes, index, updateEpisodes: false);
+    await _loadEpisode(episodes, index, updateEpisodes: false);
+  }
+
+  /// 重新加载当前集
+  Future<void> retry() async {
+    if (_isDisposed || episodes.isEmpty) return;
+    final isEmptyShell = player.dataSource == null;
+    await _loadEpisode(
+      episodes,
+      currentIndex,
+      updateEpisodes: false,
+      reuseEmptyPlayer: isEmptyShell,
+    );
   }
 
   /// 播放下一集
@@ -122,109 +160,167 @@ class PlaylistController extends ValueNotifier<PlaylistValue> {
     }
   }
 
-  /// 动态替换整个剧集列表
-  Future<void> replaceEpisodes(
-    List<PlayerDataSource> newEpisodes, {
+  /// 设置或替换整个剧集列表，并从 [initialIndex] 开始加载播放
+  Future<void> open(
+    List<EpisodeSource> newEpisodes, {
     int initialIndex = 0,
   }) async {
     if (_isDisposed || newEpisodes.isEmpty) return;
-    await _switchToEpisode(
+    _isInitialized = true;
+    _lastSpeed = 1.0;
+    _lastVolume = 1.0;
+    _lastScaling = ScalingMode.aspectFit;
+    await _loadEpisode(
       List.unmodifiable(newEpisodes),
       initialIndex.clamp(0, newEpisodes.length - 1),
       updateEpisodes: true,
+      reuseEmptyPlayer: player.dataSource == null,
     );
   }
 
-  Future<void> _switchToEpisode(
-    List<PlayerDataSource> targetEpisodes,
+  Future<void> _loadEpisode(
+    List<EpisodeSource> targetEpisodes,
     int targetIndex, {
     required bool updateEpisodes,
+    bool reuseEmptyPlayer = false,
   }) async {
-    final generation = ++_switchGeneration;
+    final gen = ++_generation;
     final oldPlayer = player;
 
+    if (!reuseEmptyPlayer) {
+      if (oldPlayer.value.isInitialized) {
+        _lastSpeed = oldPlayer.value.playbackSpeed;
+        _lastVolume = oldPlayer.value.volume;
+        _lastScaling = oldPlayer.value.scalingMode;
+      }
 
-    if (oldPlayer.value.isInitialized) {
-      _lastSpeed = oldPlayer.value.playbackSpeed;
-      _lastVolume = oldPlayer.value.volume;
-      _lastScaling = oldPlayer.value.scalingMode;
+      _detachCurrentListener?.call();
+      _detachCurrentListener = null;
+
+      if (oldPlayer.value.isPlaying) {
+        unawaited(oldPlayer.pause());
+      }
     }
 
-    _attachPlayer(oldPlayer, attach: false);
-    final nextPlayer = _createPlayer(targetEpisodes[targetIndex])
-      ..markBuffering();
-    _attachPlayer(nextPlayer, attach: true);
-
+    final target = targetEpisodes[targetIndex];
     value = value.copyWith(
       episodes: updateEpisodes ? targetEpisodes : null,
       currentIndex: targetIndex,
-      player: nextPlayer,
+      isLoading: true,
+      clearError: true,
     );
 
-    // 挂入串行销毁队列并等待：确保前面所有正在销毁的旧实例全部释放硬件解码器
-    await _enqueueDispose(oldPlayer);
-
-    if (_isDisposed || generation != _switchGeneration) {
-      _attachPlayer(nextPlayer, attach: false);
-      unawaited(_enqueueDispose(nextPlayer));
+    final PlayerDataSource source;
+    try {
+      source = await target.resolve();
+    } catch (e) {
+      if (_isDisposed || gen != _generation) return;
+      value = value.copyWith(isLoading: false, error: e);
       return;
     }
 
-    await _initAndSyncPlayer(nextPlayer, generation: generation);
-  }
+    if (_isDisposed || gen != _generation) return;
 
-  void _attachPlayer(PlayerController target, {required bool attach}) {
-    if (attach) {
-      _lastCompletedState = false;
-      target.addListener(_onPlayerChanged);
-    } else {
-      target.removeListener(_onPlayerChanged);
+    if (reuseEmptyPlayer) {
+      final Object? initError = await _initAndSync(
+        oldPlayer,
+        gen: gen,
+        bindSource: source,
+      );
+      if (_isDisposed || gen != _generation) return;
+      value = value.copyWith(
+        isLoading: false,
+        error: initError,
+        clearError: initError == null,
+      );
+      return;
     }
-  }
 
-  void _onPlayerChanged() {
-    if (_isDisposed) return;
-    final isCompleted = player.value.isCompleted;
-    if (isCompleted && !_lastCompletedState) {
-      _lastCompletedState = true;
-      if (value.loopMode != PlaylistLoopMode.single &&
-          value.autoPlayNext &&
-          hasNext) {
-        unawaited(next());
-      }
-    } else if (!isCompleted) {
-      _lastCompletedState = false;
+    final nextPlayer = PlayerController(
+      dataSource: source,
+      autoPlay: autoPlay,
+      viewType: viewType,
+      options: options,
+    );
+
+    final Object? initError = await _initAndSync(nextPlayer, gen: gen);
+
+    if (_isDisposed || gen != _generation) {
+      unawaited(nextPlayer.dispose());
+      return;
     }
+
+    _bindCompletionListener(nextPlayer);
+    value = value.copyWith(
+      player: nextPlayer,
+      isLoading: false,
+      error: initError,
+      clearError: initError == null,
+    );
+
+    unawaited(oldPlayer.dispose());
   }
 
-  Future<void> _initAndSyncPlayer(
+  Future<Object?> _initAndSync(
     PlayerController target, {
-    required int generation,
+    required int gen,
+    PlayerDataSource? bindSource,
   }) async {
     try {
-      await target.initialize();
-      if (_isDisposed || generation != _switchGeneration) return;
+      if (bindSource != null) {
+        await target.open(bindSource);
+      } else {
+        await target.ready;
+      }
+      if (_isDisposed || gen != _generation) return null;
 
-      if (inheritPlaybackSettings) {
-        if (_lastSpeed != 1.0) await target.setPlaybackSpeed(_lastSpeed);
-        if (_lastVolume != 1.0) await target.setVolume(_lastVolume);
-        if (_lastScaling != ScalingMode.aspectFit) {
-          await target.setScalingMode(_lastScaling);
+      await Future.wait([
+        if (inheritPlaybackSettings && _lastSpeed != 1.0)
+          target.setPlaybackSpeed(_lastSpeed),
+        if (inheritPlaybackSettings && _lastVolume != 1.0)
+          target.setVolume(_lastVolume),
+        if (inheritPlaybackSettings && _lastScaling != ScalingMode.aspectFit)
+          target.setScalingMode(_lastScaling),
+        target.setLooping(value.loopMode == PlaylistLoopMode.single),
+      ]);
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
+  /// 闭包捕获具体的 [target] 实例，杜绝切集切换瞬间的跨实例误判
+  void _bindCompletionListener(PlayerController target) {
+    _detachCurrentListener?.call();
+    bool wasCompleted = false;
+
+    void onChanged() {
+      if (_isDisposed || !identical(player, target)) return;
+      final isCompleted = target.value.isCompleted;
+      if (isCompleted && !wasCompleted) {
+        wasCompleted = true;
+        if (value.loopMode != PlaylistLoopMode.single &&
+            value.autoPlayNext &&
+            hasNext) {
+          unawaited(next());
         }
+      } else if (!isCompleted) {
+        wasCompleted = false;
       }
-      if (value.loopMode == PlaylistLoopMode.single) {
-        await target.setLooping(true);
-      }
-    } catch (_) {}
+    }
+
+    target.addListener(onChanged);
+    _detachCurrentListener = () => target.removeListener(onChanged);
   }
 
   @override
   Future<void> dispose() async {
     if (_isDisposed) return;
     _isDisposed = true;
-    _switchGeneration++;
-    _attachPlayer(player, attach: false);
-    await _enqueueDispose(player);
+    _generation++;
+    _detachCurrentListener?.call();
+    _detachCurrentListener = null;
+    await player.dispose();
     super.dispose();
   }
 }

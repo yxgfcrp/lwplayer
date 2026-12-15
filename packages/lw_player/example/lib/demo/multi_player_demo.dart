@@ -11,21 +11,16 @@ class MultiPlayerDemo extends StatefulWidget {
 
 class _MultiPlayerDemoState extends State<MultiPlayerDemo> {
   late final PlayerController _player1 = PlayerController(
-    PlayerDataSource.network('https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8'),
+   dataSource:  PlayerDataSource.network('https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8'),
     options: PlayerOptions.vod(),
   );
 
   late final PlayerController _player2 = PlayerController(
-    PlayerDataSource.network('https://qiniu-web-assets.dcloud.net.cn/unidoc/zh/uni-app-video-courses.mp4'),
+    dataSource:  PlayerDataSource.network('https://qiniu-web-assets.dcloud.net.cn/unidoc/zh/uni-app-video-courses.mp4'),
     options: PlayerOptions.vod(),
   );
 
-  @override
-  void initState() {
-    super.initState();
-    _player1.initialize();
-    _player2.initialize();
-  }
+
 
   @override
   void dispose() {

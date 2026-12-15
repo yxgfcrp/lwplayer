@@ -47,7 +47,7 @@ class FullscreenTopBar extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    controller.dataSource.title ?? '',
+                    controller.dataSource?.title ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

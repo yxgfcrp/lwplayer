@@ -23,24 +23,24 @@ class PlayerDataSource {
     this.title,
     this.httpHeaders = const <String, String>{},
     this.extra,
-  }) : uri = url,
-       sourceType = DataSourceType.network;
+  })  : uri = url,
+        sourceType = DataSourceType.network;
 
   /// 本地文件数据源
   PlayerDataSource.file(File file, {this.title, this.extra})
-    : uri = Uri.file(file.absolute.path).toString(),
-      httpHeaders = const <String, String>{},
-      sourceType = DataSourceType.file;
+      : uri = Uri.file(file.absolute.path).toString(),
+        httpHeaders = const <String, String>{},
+        sourceType = DataSourceType.file;
 
   /// Android ContentUri 数据源（如系统相册或文件选择器返回的 `content://`）
   PlayerDataSource.contentUri(Uri contentUri, {this.title, this.extra})
-    : assert(
-        defaultTargetPlatform == TargetPlatform.android,
-        'PlayerDataSource.contentUri 仅支持 Android 平台。',
-      ),
-      uri = contentUri.toString(),
-      httpHeaders = const <String, String>{},
-      sourceType = DataSourceType.contentUri;
+      : assert(
+          defaultTargetPlatform == TargetPlatform.android,
+          'PlayerDataSource.contentUri 仅支持 Android 平台。',
+        ),
+        uri = contentUri.toString(),
+        httpHeaders = const <String, String>{},
+        sourceType = DataSourceType.contentUri;
 
   /// 媒体资源地址
   final String uri;
@@ -88,12 +88,12 @@ class PlayerDataSource {
 
   @override
   int get hashCode => Object.hash(
-    uri,
-    sourceType,
-    title,
-    Object.hashAllUnordered(
-      httpHeaders.entries.map((e) => Object.hash(e.key, e.value)),
-    ),
-    extra,
-  );
+        uri,
+        sourceType,
+        title,
+        Object.hashAllUnordered(
+          httpHeaders.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+        extra,
+      );
 }
