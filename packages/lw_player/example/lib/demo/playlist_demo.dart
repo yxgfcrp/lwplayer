@@ -13,17 +13,14 @@ class PlaylistDemo extends StatefulWidget {
 
 
 class _PlaylistDemoState extends State<PlaylistDemo> {
-  late final PlaylistController _playlistController;
+  late final PlayerController _controller;
 
   @override
   void initState() {
     super.initState();
-    _playlistController = PlaylistController(
-      autoPlayNext: true,
-      loopMode: PlaylistLoopMode.single,
-      options: PlayerOptions.vod(),
-      episodes: [
-        EpisodeSource.network(
+    _controller = PlayerController(options: PlayerOptions.vod())
+      ..openPlaylist(
+       [ EpisodeSource.network(
           'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8',
           title: '第1集：西瓜播放器官方 720P 演示流',
         ),
@@ -63,7 +60,7 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
 
   @override
   void dispose() {
-    _playlistController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -74,40 +71,38 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: LwPlayers(
-              playlistController: _playlistController,
-              controlsBuilder: (context, controller, videoView, scope) {
+            child: LwPlayer(
+              _controller,
+              controlsBuilder: (context, videoView, scope) {
                 if (scope.isFullscreen) {
                   return FullscreenControls(
-                    key: ObjectKey(controller),
-                    controller: controller,
+                    controller: _controller,
                     videoView: videoView,
-                    playlistController: _playlistController,
                     onExitFullscreen: scope.exit,
                   );
                 }
                 return InlineControls(
-                  key: ObjectKey(controller),
-                  controller: controller,
+                  controller: _controller,
                   videoView: videoView,
                   onEnterFullscreen: scope.enter,
                 );
               },
             ),
           ),
-
           SliverPadding(
             padding: const EdgeInsets.all(16),
-            sliver: ValueSelectorBuilder<PlaylistValue, (int, int)>(
-              valueListenable: _playlistController,
-              selector: (v) => (v.currentIndex, v.length),
+            sliver: ValueSelectorBuilder<PlaylistState, (int, int)>(
+              valueListenable: _controller.playlistListenable,
+              selector: (s) => (s.currentIndex, s.episodes.length),
               builder: (context, selected, _) {
                 final (currentIndex, length) = selected;
+                final episodes = _controller.playlistState.episodes;
+
                 return SliverList.separated(
                   itemCount: length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
-                    final ep = _playlistController.episodes[index];
+                    final ep = episodes[index];
                     final isCurrent = index == currentIndex;
                     const activeColor = Color(0xFFFF6699);
 
@@ -131,7 +126,7 @@ class _PlaylistDemoState extends State<PlaylistDemo> {
                           color: isCurrent ? activeColor : null,
                         ),
                       ),
-                      onTap: () => _playlistController.playAt(index),
+                      onTap: () => _controller.playAt(index),
                     );
                   },
                 );

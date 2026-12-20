@@ -11,7 +11,6 @@ class SideDrawer extends StatelessWidget {
     super.key,
     required this.type,
     required this.controller,
-    required this.playlistController,
     required this.accentColor,
     required this.onClose,
     this.width = 280,
@@ -21,7 +20,6 @@ class SideDrawer extends StatelessWidget {
 
   final SideDrawerType type;
   final PlayerController controller;
-  final PlaylistController? playlistController;
   final Color accentColor;
   final VoidCallback onClose;
 
@@ -48,7 +46,7 @@ class SideDrawer extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: type == SideDrawerType.speed
               ? _buildSpeedList()
-              : _buildEpisodeList(playlistController!),
+              : _buildEpisodeList(),
         ),
       ),
     );
@@ -107,12 +105,13 @@ class SideDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildEpisodeList(PlaylistController playlist) {
-    return ValueSelectorBuilder<PlaylistValue, (int, int)>(
-      valueListenable: playlist,
-      selector: (v) => (v.currentIndex, v.length),
+  Widget _buildEpisodeList() {
+    return ValueSelectorBuilder<PlaylistState, (int, int)>(
+      valueListenable: controller.playlistListenable,
+      selector: (s) => (s.currentIndex, s.episodes.length),
       builder: (_, selected, __) {
         final (currentIndex, length) = selected;
+        final episodes = controller.playlistState.episodes;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -122,13 +121,13 @@ class SideDrawer extends StatelessWidget {
                 itemCount: length,
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (_, index) {
-                  final ep = playlist.episodes[index];
+                  final ep = episodes[index];
                   final isCurrent = index == currentIndex;
                   return _DrawerOptionTile(
                     isSelected: isCurrent,
                     accentColor: accentColor,
                     onTap: () {
-                      playlist.playAt(index);
+                      controller.playAt(index);
                       onClose();
                     },
                     child: Row(

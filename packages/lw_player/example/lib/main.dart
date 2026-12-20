@@ -226,12 +226,10 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     });
 
     await oldController.dispose();
-    await newController.ready;
 
     _log('视图切换: ${type.name}');
     if (_isPcmListening) _startPcmListen();
   }
-
 
   void _log(String msg) {
     if (!mounted) return;
@@ -313,18 +311,18 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
           LwPlayer(
             _controller,
             height: 250,
-            controlsBuilder: (context, controller, videoView, scope) {
+            controlsBuilder: (context, videoView, scope) {
               if (scope.isFullscreen) {
                 return FullscreenControls(
-                  key: ObjectKey(controller),
-                  controller: controller,
+                  key: ObjectKey(_controller),
+                  controller: _controller,
                   videoView: videoView,
                   onExitFullscreen: scope.exit,
                 );
               }
               return InlineControls(
-                key: ObjectKey(controller),
-                controller: controller,
+                key: ObjectKey(_controller),
+                controller: _controller,
                 videoView: videoView,
                 cover: Image.network(
                   'https://bpic.51yuansu.com/backgd/cover/00/41/35/5bebd6325b32b.jpg',

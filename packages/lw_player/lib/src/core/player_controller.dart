@@ -6,12 +6,12 @@ import 'package:lw_player/lw_player.dart';
 
 /// [PlayerController] 视频播放器核心控制器
 ///
-/// 负责管理单个播放器实例的生命周期、播放控制、音视频轨道切换、外挂字幕、画面特效及实时 PCM 音频流。
+/// 负责管理播放器实例的生命周期、播放控制、原地无缝换源、音视频轨道切换、外挂字幕、画面特效及实时 PCM 音频流。
 ///
 /// ### 基础生命周期
-/// - **同步源**：构造时传 [dataSource] 内部自动初始化，
-/// - **异步源**：先 `PlayerController()` 建空实例，拿到 URL 后
-///   `await controller.open(source)`，内部自动完成绑定 + 初始化；
+/// - **同步源**：构造时传 [dataSource] 内部自动初始化；
+/// - **异步源 / 换源**：先 `PlayerController()` 建空实例，或播放中随时调用 `await controller.open(source)` 无缝切换新源；
+/// - **多剧集连播**：通过扩展方法 `controller.openPlaylist(episodes)` / `controller.playAt(index)` 调度；
 /// - 页面销毁时**必须**手动调用 [dispose] 释放原生播放器资源（若正在录制，请先调用 [stopFastRecord]）。
 ///
 /// ### 渲染视图模式（[viewType]）选型提示
@@ -60,7 +60,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   })  : _dataSource = dataSource,
         super(const PlayerValue()) {
     if (dataSource != null) {
-      _initialize().catchError((_) {});
+      open(dataSource).catchError((_) {});
     }
   }
 
@@ -78,6 +78,8 @@ class PlayerController extends ValueNotifier<PlayerValue> {
 
   int get playerId => _playerId;
 
+  bool get isDisposed => _isDisposed || _isDisposing;
+
   Timer? _timer;
   int _pendingSeeks = 0;
   Timer? _seekTimeoutTimer;
@@ -88,6 +90,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   bool get isRecording => _isRecording;
   bool _isDisposed = false;
   bool _isDisposing = false;
+  int _openGeneration = 0;
   Completer<void>? _creatingCompleter;
   Completer<void>? _initializingCompleter;
 
@@ -97,60 +100,47 @@ class PlayerController extends ValueNotifier<PlayerValue> {
 
   // ========== 数据源与初始化 ==========
 
-  /// 绑定播放源并**自动触发初始化**，返回初始化完成的 future。
-  ///
-  /// 约束：
-  /// - 已销毁（[dispose] 后）抛 [StateError]；
-  /// - 初始化进行中抛 [StateError]；
-  /// - 已完成初始化（`value.isInitialized == true`）抛 [StateError]，
-  ///   已初始化的播放器如需换源请重建实例。
-  ///
-  /// 若初始化失败，会清空内部 completer，允许再次调用 [open] 换源重试。
+  /// 绑定播放源并**自动触发初始化**（支持首次加载，也支持播放中/全屏中无缝原地换源）。
   Future<void> open(PlayerDataSource source) {
-    if (_isDisposed || _isDisposing) {
+    if (isDisposed) {
       throw StateError('PlayerController 已销毁，无法设置 dataSource');
     }
-    if (_initializingCompleter != null) {
-      throw StateError('PlayerController 正在初始化，无法替换 dataSource');
-    }
-    if (value.isInitialized) {
-      throw StateError(
-        '已初始化的 PlayerController 不支持替换 dataSource，请重建实例',
-      );
-    }
-    _dataSource = source;
-    return _initialize();
-  }
 
-  /// 等待当前初始化完成。
-  ///
-  /// - 构造传了 [dataSource] / 调用过 [open]：正在初始化或已初始化，返回对应的 future；
-  /// - 从未绑定源：返回以 [StateError] 失败的 future。
-  Future<void> get ready {
-    final completer = _initializingCompleter;
-    if (completer != null) return completer.future;
-    if (value.isInitialized) return Future.value();
-    return Future.error(
-      StateError('PlayerController 尚未绑定 dataSource，请先调用 open'),
+    final gen = ++_openGeneration;
+    _dataSource = source;
+    _initializingCompleter = null;
+
+    _stopPositionClock();
+    _pendingSeeks = 0;
+    _seekTimeoutTimer?.cancel();
+    _anchorPosition = Duration.zero;
+
+    value = value.copyWith(
+      duration: Duration.zero,
+      position: Duration.zero,
+      isInitialized: false,
+      isPlaying: false,
+      isBuffering: true,
+      isCompleted: false,
+      isCompletedByNative: false,
+      clearError: true,
+      firstFrameRendered: false,
+      seekCompleted: false,
+      afterSeekFirstFrame: false,
     );
+
+    return _initialize(gen);
   }
 
   /// 初始化原生播放器实例并异步准备播放。
-  ///
-  /// - 未绑定 [dataSource] 时抛 [StateError]。
-  Future<void> _initialize() async {
-    if (_isDisposed || _isDisposing) return;
-    if (_initializingCompleter != null) {
-      return _initializingCompleter!.future;
-    }
+  Future<void> _initialize(int gen) async {
+    if (isDisposed || gen != _openGeneration) return;
 
     final source = _dataSource;
     if (source == null) {
       throw StateError('PlayerController.initialize() 前必须先设置 dataSource');
     }
 
-    // 先清理上一次可能残留的原生实例与事件订阅（若初始化失败后重试）。
-    // 此阶段尚未建立 completer，异常直接抛给调用方即可。
     try {
       await _eventSubscription?.cancel();
     } catch (_) {}
@@ -163,7 +153,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
       } catch (_) {}
     }
 
-    if (_isDisposed || _isDisposing) return;
+    if (isDisposed || gen != _openGeneration) return;
 
     final creating = Completer<void>();
     final initializing = Completer<void>();
@@ -203,14 +193,14 @@ class PlayerController extends ValueNotifier<PlayerValue> {
 
     if (!creating.isCompleted) creating.complete();
 
-    if (_isDisposed || _isDisposing) {
+    if (isDisposed || gen != _openGeneration) {
       resetCompletersOnFailure();
       if (createdId != kUninitializedPlayerId) {
         unawaited(LwPlayerPlatform.instance.dispose(createdId));
       }
       if (!initializing.isCompleted) {
         initializing.completeError(
-          StateError('PlayerController 在初始化完成前已被销毁。'),
+          StateError('PlayerController 初始化已取消或实例已销毁。'),
         );
       }
       return;
@@ -228,7 +218,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     notifyListeners();
 
     void eventListener(VideoEvent event) {
-      if (_isDisposed) return;
+      if (_isDisposed || gen != _openGeneration) return;
       switch (event.eventType) {
         case VideoEventType.initialized:
           final Duration duration = event.durationMs != null
@@ -247,6 +237,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
             isPlaying: autoPlay,
             isBuffering: false,
             isCompleted: false,
+            isCompletedByNative: false,
             clearError: true,
             firstFrameRendered: false,
             seekCompleted: false,
@@ -280,6 +271,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
           value = value.copyWith(
             isPlaying: false,
             isCompleted: true,
+            isCompletedByNative: true,
             position: value.duration,
           );
 
@@ -344,7 +336,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     }
 
     void errorListener(Object obj) {
-      if (_isDisposed) return;
+      if (_isDisposed || gen != _openGeneration) return;
       _pendingSeeks = 0;
       _seekTimeoutTimer?.cancel();
       _stopPositionClock();
@@ -439,6 +431,7 @@ class PlayerController extends ValueNotifier<PlayerValue> {
   Future<void> dispose() async {
     if (_isDisposed || _isDisposing) return;
     _isDisposing = true;
+    _openGeneration++;
 
     final creating = _creatingCompleter;
     if (creating != null && !creating.isCompleted) {
@@ -485,7 +478,8 @@ class PlayerController extends ValueNotifier<PlayerValue> {
       value.position,
       shouldRun: !value.isBuffering && _pendingSeeks == 0,
     );
-    value = value.copyWith(isPlaying: true, isCompleted: false);
+    value = value.copyWith(
+        isPlaying: true, isCompleted: false, isCompletedByNative: false);
     await LwPlayerPlatform.instance.play(_playerId);
     _startPositionTimer();
   }
@@ -514,7 +508,12 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     if (_isDisposedOrNotInitialized) return;
     _stopPositionClock();
     _anchorPosition = Duration.zero;
-    value = value.copyWith(isPlaying: false, position: Duration.zero);
+    value = value.copyWith(
+      isPlaying: false,
+      position: Duration.zero,
+      isCompleted: false,
+      isCompletedByNative: false,
+    );
     await LwPlayerPlatform.instance.stop(_playerId);
   }
 
@@ -524,7 +523,11 @@ class PlayerController extends ValueNotifier<PlayerValue> {
     final target = _clampPosition(position);
     _pendingSeeks++;
     _syncAnchor(target, shouldRun: value.isPlaying && !value.isBuffering);
-    value = value.copyWith(seekCompleted: false, afterSeekFirstFrame: false);
+    value = value.copyWith(
+      seekCompleted: false,
+      afterSeekFirstFrame: false,
+      isCompletedByNative: false,
+    );
     _updatePosition(target);
     _seekTimeoutTimer?.cancel();
     _seekTimeoutTimer = Timer(const Duration(seconds: 3), () {

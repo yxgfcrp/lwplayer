@@ -136,9 +136,9 @@ class _FeedVideoPageState extends State<FeedVideoPage> {
         return LwPlayer(
           controller,
           height: double.infinity,
-          controlsBuilder: (context, player, surface, scope) =>
+          controlsBuilder: (context,  surface, scope) =>
               _buildTikTokControls(
-                player,
+                controller,
                 surface,
                 item,
                 () => _activatePage(index),

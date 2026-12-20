@@ -1,17 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:lw_player/lw_player.dart';
 
 class FullscreenPage extends StatelessWidget {
   const FullscreenPage({
     super.key,
-    required this.controller,
     required this.scope,
     required this.videoView,
     this.builder,
   });
 
   final FullscreenScope scope;
-  final PlayerController controller;
   final Widget videoView;
   final PlayerWidgetBuilder? builder;
 
@@ -20,14 +18,14 @@ class FullscreenPage extends StatelessWidget {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
+        if (didPop) return;
+        if (scope.isFullscreen) {
           scope.exit();
         }
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        resizeToAvoidBottomInset: false,
-        body: builder?.call(context, controller, videoView, scope) ?? videoView,
+      child: ColoredBox(
+        color: const Color(0xFF000000),
+        child: builder?.call(context, videoView, scope) ?? videoView,
       ),
     );
   }

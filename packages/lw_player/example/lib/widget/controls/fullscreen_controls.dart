@@ -7,8 +7,6 @@ import 'package:lw_player_example/widget/components/gesture_hud_overlay.dart';
 import 'package:lw_player_example/widget/components/player_primitives.dart';
 import 'package:lw_player_example/widget/components/side_drawer.dart';
 
-
-
 /// 全屏控制界面
 class FullscreenControls extends StatefulWidget {
   const FullscreenControls({
@@ -16,14 +14,12 @@ class FullscreenControls extends StatefulWidget {
     required this.controller,
     required this.videoView,
     required this.onExitFullscreen,
-    this.playlistController,
     this.accentColor = const Color(0xFFFF6699),
   });
 
   final PlayerController controller;
   final Widget videoView;
   final VoidCallback onExitFullscreen;
-  final PlaylistController? playlistController;
   final Color accentColor;
 
   @override
@@ -135,7 +131,6 @@ class _FullscreenControlsState extends State<FullscreenControls> {
             FullscreenBottomBar(
               visible: _showControls,
               controller: widget.controller,
-              playlistController: widget.playlistController,
               accentColor: widget.accentColor,
               onInteractionStart: _cancelHideTimer,
               onInteractionEnd: _restartHideTimer,
@@ -148,7 +143,6 @@ class _FullscreenControlsState extends State<FullscreenControls> {
             SideDrawer(
               type: _drawerType,
               controller: widget.controller,
-              playlistController: widget.playlistController,
               accentColor: widget.accentColor,
               onClose: _closeDrawer,
             ),

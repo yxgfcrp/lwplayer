@@ -16,6 +16,7 @@ class PlayerValue {
     this.errorWhat,
     this.errorExtra,
     this.isCompleted = false,
+    this.isCompletedByNative = false,
     this.rotateDegrees = RotateDegrees.zero,
     this.scalingMode = ScalingMode.aspectFit,
     this.audioChannel = AudioChannel.stereo,
@@ -27,7 +28,6 @@ class PlayerValue {
     this.afterSeekFirstFrame = false,
     this.subtitleText,
   });
-
 
   /// 视频总时长（直播流或未初始化完成时通常为 [Duration.zero]）
   final Duration duration;
@@ -56,8 +56,19 @@ class PlayerValue {
   /// 底层播放器报错的附加错误码（对应原生 `MEDIA_ERROR` 的 `extra` 参数）
   final int? errorExtra;
 
-  /// 当前视频是否已播放完毕
+  /// 当前播放位置是否已到达末尾（**位置语义**：自然播完或 seek 到末尾都会为 true）
+  ///
+  /// 若需区分"内核自然播完"，请配合 [isCompletedByNative] 使用。
   final bool isCompleted;
+
+  /// 是否由底层内核 `completed` 事件触发的自然播完（**事件语义**）
+  ///
+  /// 与 [isCompleted] 的区别：
+  /// - 自然播完：`isCompleted == true && isCompletedByNative == true`
+  /// - 用户 seek 到末尾：`isCompleted == true && isCompletedByNative == false`
+  ///
+  /// 播单自动连播应以此字段为准，避免用户拖拽进度条到末尾时误触发切集。
+  final bool isCompletedByNative;
 
   /// 视频画面的原始像素宽高尺寸（未初始化时为 [Size.zero]）
   final Size size;
@@ -119,6 +130,7 @@ class PlayerValue {
     int? errorExtra,
     bool clearError = false,
     bool? isCompleted,
+    bool? isCompletedByNative,
     double? subtitleExtraDelay,
     double? audioExtraDelay,
     AudioChannel? audioChannel,
@@ -144,6 +156,7 @@ class PlayerValue {
       errorWhat: clearError ? null : (errorWhat ?? this.errorWhat),
       errorExtra: clearError ? null : (errorExtra ?? this.errorExtra),
       isCompleted: isCompleted ?? this.isCompleted,
+      isCompletedByNative: isCompletedByNative ?? this.isCompletedByNative,
       subtitleExtraDelay: subtitleExtraDelay ?? this.subtitleExtraDelay,
       audioExtraDelay: audioExtraDelay ?? this.audioExtraDelay,
       scalingMode: scalingMode ?? this.scalingMode,
@@ -159,64 +172,66 @@ class PlayerValue {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is PlayerValue &&
-          runtimeType == other.runtimeType &&
-          duration == other.duration &&
-          position == other.position &&
-          isPlaying == other.isPlaying &&
-          isLooping == other.isLooping &&
-          isBuffering == other.isBuffering &&
-          volume == other.volume &&
-          playbackSpeed == other.playbackSpeed &&
-          errorWhat == other.errorWhat &&
-          errorExtra == other.errorExtra &&
-          size == other.size &&
-          rotateDegrees == other.rotateDegrees &&
-          isInitialized == other.isInitialized &&
-          isCompleted == other.isCompleted &&
-          audioChannel == other.audioChannel &&
-          subtitleExtraDelay == other.subtitleExtraDelay &&
-          audioExtraDelay == other.audioExtraDelay &&
-          scalingMode == other.scalingMode &&
-          playbackState == other.playbackState &&
-          firstFrameRendered == other.firstFrameRendered &&
-          seekCompleted == other.seekCompleted &&
-          afterSeekFirstFrame == other.afterSeekFirstFrame &&
-          subtitleText == other.subtitleText;
+          other is PlayerValue &&
+              runtimeType == other.runtimeType &&
+              duration == other.duration &&
+              position == other.position &&
+              isPlaying == other.isPlaying &&
+              isLooping == other.isLooping &&
+              isBuffering == other.isBuffering &&
+              volume == other.volume &&
+              playbackSpeed == other.playbackSpeed &&
+              errorWhat == other.errorWhat &&
+              errorExtra == other.errorExtra &&
+              size == other.size &&
+              rotateDegrees == other.rotateDegrees &&
+              isInitialized == other.isInitialized &&
+              isCompleted == other.isCompleted &&
+              isCompletedByNative == other.isCompletedByNative &&
+              audioChannel == other.audioChannel &&
+              subtitleExtraDelay == other.subtitleExtraDelay &&
+              audioExtraDelay == other.audioExtraDelay &&
+              scalingMode == other.scalingMode &&
+              playbackState == other.playbackState &&
+              firstFrameRendered == other.firstFrameRendered &&
+              seekCompleted == other.seekCompleted &&
+              afterSeekFirstFrame == other.afterSeekFirstFrame &&
+              subtitleText == other.subtitleText;
 
   @override
   int get hashCode => Object.hashAll([
-        duration,
-        position,
-        isPlaying,
-        isLooping,
-        isBuffering,
-        volume,
-        playbackSpeed,
-        errorWhat,
-        errorExtra,
-        size,
-        rotateDegrees,
-        isInitialized,
-        isCompleted,
-        audioChannel,
-        subtitleExtraDelay,
-        audioExtraDelay,
-        scalingMode,
-        playbackState,
-        firstFrameRendered,
-        seekCompleted,
-        afterSeekFirstFrame,
-        subtitleText,
-      ]);
+    duration,
+    position,
+    isPlaying,
+    isLooping,
+    isBuffering,
+    volume,
+    playbackSpeed,
+    errorWhat,
+    errorExtra,
+    size,
+    rotateDegrees,
+    isInitialized,
+    isCompleted,
+    isCompletedByNative,
+    audioChannel,
+    subtitleExtraDelay,
+    audioExtraDelay,
+    scalingMode,
+    playbackState,
+    firstFrameRendered,
+    seekCompleted,
+    afterSeekFirstFrame,
+    subtitleText,
+  ]);
 
   @override
   String toString() => 'PlayerValue('
       'duration: $duration, position: $position, '
       'isInitialized: $isInitialized, isPlaying: $isPlaying, '
       'isLooping: $isLooping, isBuffering: $isBuffering, '
-      'isCompleted: $isCompleted, volume: $volume, '
-      'playbackSpeed: $playbackSpeed, size: $size, '
+      'isCompleted: $isCompleted, isCompletedByNative: $isCompletedByNative, '
+      'volume: $volume, playbackSpeed: $playbackSpeed, size: $size, '
       'rotateDegrees: $rotateDegrees, audioChannel: $audioChannel, '
       'subtitleExtraDelay: $subtitleExtraDelay, audioExtraDelay: $audioExtraDelay, '
       'scalingMode: $scalingMode, '

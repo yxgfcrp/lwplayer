@@ -218,18 +218,18 @@ class _FeedListDemoState extends State<FeedListDemo> {
                                 key: ObjectKey(controller),
                                 height: _videoHeight,
                                 controlsBuilder:
-                                    (context, ctrl, videoView, scope) {
+                                    (context, videoView, scope) {
                                       if (scope.isFullscreen) {
                                         return FullscreenControls(
-                                          key: ObjectKey(ctrl),
-                                          controller: ctrl,
+                                          key: ObjectKey(controller),
+                                          controller: controller,
                                           videoView: videoView,
                                           onExitFullscreen: scope.exit,
                                         );
                                       }
                                       return InlineControls(
-                                        key: ObjectKey(ctrl),
-                                        controller: ctrl,
+                                        key: ObjectKey(controller),
+                                        controller: controller,
                                         videoView: videoView,
                                         onEnterFullscreen: scope.enter,
                                       );

@@ -156,16 +156,16 @@ class _PanelScaleDemoState extends State<PanelScaleDemo> {
           LwPlayer(
             _controller,
             height: 250,
-            controlsBuilder: (context, controller, videoView, scope) {
+            controlsBuilder: (context, videoView, scope) {
               if (scope.isFullscreen) {
                 return VideoWithPanelScale(
-                  controller: controller,
+                  controller: _controller,
                   videoView: videoView,
                   onExitFullscreen: scope.exit,
                 );
               }
               return InlineControls(
-                controller: controller,
+                controller: _controller,
                 videoView: videoView,
                 onEnterFullscreen: scope.enter,
               );

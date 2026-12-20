@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lw_player/lw_player.dart';
 import 'package:lw_player_example/widget/components/player_primitives.dart';
 
-
-
 /// 全屏顶部返回栏与标题
 class FullscreenTopBar extends StatelessWidget {
   const FullscreenTopBar({
@@ -46,15 +44,23 @@ class FullscreenTopBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    controller.dataSource?.title ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  child: ValueSelectorBuilder<PlaylistState, int>(
+                    valueListenable: controller.playlistListenable,
+                    selector: (s) => s.currentIndex,
+                    builder: (_, __, ___) {
+                      final epTitle =
+                          controller.playlistState.currentEpisode?.title;
+                      return Text(
+                        epTitle ?? controller.dataSource?.title ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -72,7 +78,6 @@ class FullscreenBottomBar extends StatelessWidget {
     super.key,
     required this.visible,
     required this.controller,
-    required this.playlistController,
     required this.accentColor,
     required this.onInteractionStart,
     required this.onInteractionEnd,
@@ -83,7 +88,6 @@ class FullscreenBottomBar extends StatelessWidget {
 
   final bool visible;
   final PlayerController controller;
-  final PlaylistController? playlistController;
   final Color accentColor;
   final VoidCallback onInteractionStart;
   final VoidCallback onInteractionEnd;
@@ -93,7 +97,6 @@ class FullscreenBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final playlist = playlistController;
     return Positioned(
       bottom: 0,
       left: 0,
@@ -123,19 +126,12 @@ class FullscreenBottomBar extends StatelessWidget {
                 Row(
                   children: [
                     _buildPlayPauseButton(),
-                    if (playlist != null) _buildNextButton(playlist),
+                    _buildNextButton(),
                     const SizedBox(width: 6),
                     _buildTimeLabel(),
                     const Spacer(),
                     _buildSpeedButton(),
-                    if (playlist != null) ...[
-                      const SizedBox(width: 8),
-                      ControlPillButton(
-                        label: '选集',
-                        accentColor: accentColor,
-                        onTap: onOpenEpisodeDrawer,
-                      ),
-                    ],
+                    _buildEpisodeButton(),
                     const SizedBox(width: 8),
                     ControlRoundIconButton(
                       icon: Icons.fullscreen_exit_rounded,
@@ -171,10 +167,10 @@ class FullscreenBottomBar extends StatelessWidget {
     );
   }
 
-  Widget _buildNextButton(PlaylistController playlist) {
-    return ValueSelectorBuilder<PlaylistValue, bool>(
-      valueListenable: playlist,
-      selector: (v) => v.hasNext,
+  Widget _buildNextButton() {
+    return ValueSelectorBuilder<PlaylistState, bool>(
+      valueListenable: controller.playlistListenable,
+      selector: (s) => s.hasNext,
       builder: (_, hasNext, __) {
         if (!hasNext) return const SizedBox.shrink();
         return ControlRoundIconButton(
@@ -182,7 +178,7 @@ class FullscreenBottomBar extends StatelessWidget {
           size: 24,
           backgroundColor: Colors.transparent,
           onTap: () {
-            playlist.next();
+            controller.next();
             onInteractionEnd();
           },
         );
@@ -218,6 +214,24 @@ class FullscreenBottomBar extends StatelessWidget {
           accentColor: accentColor,
           isHighlighted: speed != 1.0,
           onTap: onOpenSpeedDrawer,
+        );
+      },
+    );
+  }
+
+  Widget _buildEpisodeButton() {
+    return ValueSelectorBuilder<PlaylistState, bool>(
+      valueListenable: controller.playlistListenable,
+      selector: (s) => s.episodes.isNotEmpty,
+      builder: (_, hasPlaylist, __) {
+        if (!hasPlaylist) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: ControlPillButton(
+            label: '选集',
+            accentColor: accentColor,
+            onTap: onOpenEpisodeDrawer,
+          ),
         );
       },
     );

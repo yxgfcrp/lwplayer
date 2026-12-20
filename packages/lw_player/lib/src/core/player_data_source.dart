@@ -6,7 +6,6 @@ import 'package:lw_player/lw_player.dart';
 /// 媒体数据源模型
 ///
 /// 仅描述媒体资源本身的属性（地址、协议类型、请求头、标题及业务扩展数据）；
-/// 渲染视图模式（[VideoViewType]）与内核解码参数（[Option]）请通过 [PlayerController] 或 [PlaylistController] 配置。
 @immutable
 class PlayerDataSource {
   const PlayerDataSource({
